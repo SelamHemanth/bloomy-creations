@@ -9,6 +9,7 @@ import type { Category } from "@/lib/types";
 import { HeaderShell } from "./header-shell";
 import { SearchBar } from "./search-bar";
 import { CategoryNav } from "./category-nav";
+import { HeaderActions } from "./header-actions";
 
 export function Header({ settings, categories }: { settings: StoreSettings; categories: Category[] }) {
   const topLevel = categories.filter((c) => !c.parent_id);
@@ -39,11 +40,13 @@ export function Header({ settings, categories }: { settings: StoreSettings; cate
           href={instagramDmUrl(settings.instagram_username)}
           target="_blank"
           rel="noreferrer"
-          className="pressable ml-auto flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:shadow-md md:ml-0"
+          className="pressable ml-auto flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] p-2 text-sm font-semibold text-white shadow-sm transition hover:shadow-md md:ml-0 xl:px-3"
+          aria-label="Message us on Instagram"
         >
           <InstagramIcon className="size-[18px]" />
-          <span className="hidden sm:inline">DM to order</span>
+          <span className="hidden xl:inline">DM us</span>
         </a>
+        <HeaderActions />
       </div>
 
       <div className="px-4 pb-2.5 md:hidden">{search}</div>

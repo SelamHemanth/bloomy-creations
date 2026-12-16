@@ -1,8 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { getPublicClient } from "@/lib/supabase/public";
 import { mergeSettings, type StoreSettings } from "@/lib/settings";
-import { getLocalClient } from "@/lib/local/db";
+import { getDb } from "@/lib/db/client";
 import type {
   Banner,
   BannerPlacement,
@@ -12,8 +11,6 @@ import type {
   ProductWithImages,
 } from "@/lib/types";
 
-/** Supabase when configured, otherwise the local file database. */
-const db = () => getPublicClient() ?? getLocalClient();
 
 const LIST_SELECT = "*, product_images(url, sort_order)";
 
@@ -33,14 +30,14 @@ function normalizeProduct<T extends ProductWithImages>(p: T): T {
 }
 
 export const getSettings = cache(async (): Promise<StoreSettings> => {
-  const supabase = db();
-  const { data } = await supabase.from("settings").select("key, value");
+  const db = getDb();
+  const { data } = await db.from("settings").select("key, value");
   return mergeSettings(data);
 });
 
 export const getCategories = cache(async (): Promise<Category[]> => {
-  const supabase = db();
-  const { data } = await supabase
+  const db = getDb();
+  const { data } = await db
     .from("categories")
     .select("*")
     .eq("is_visible", true)
@@ -58,8 +55,8 @@ export function isBannerLive(b: Pick<Banner, "is_active" | "start_date" | "end_d
 
 export const getLiveBanners = cache(async (): Promise<Record<BannerPlacement, Banner[]>> => {
   const result: Record<BannerPlacement, Banner[]> = { hero: [], announcement: [], popup: [] };
-  const supabase = db();
-  const { data } = await supabase.from("banners").select("*").eq("is_active", true).order("sort_order");
+  const db = getDb();
+  const { data } = await db.from("banners").select("*").eq("is_active", true).order("sort_order");
   for (const banner of (data as Banner[]) ?? []) {
     if (isBannerLive(banner)) result[banner.placement]?.push(banner);
   }
@@ -86,12 +83,12 @@ export type ProductQuery = {
 };
 
 export async function getProducts(query: ProductQuery = {}): Promise<{ products: ProductWithImages[]; count: number }> {
-  const supabase = db();
+  const db = getDb();
 
   const limit = query.limit ?? 24;
   const page = Math.max(1, query.page ?? 1);
 
-  let req = supabase
+  let req = db
     .from("products")
     .select(LIST_SELECT, { count: "exact" })
     .eq("is_visible", true);
@@ -136,8 +133,8 @@ export async function getProducts(query: ProductQuery = {}): Promise<{ products:
 }
 
 export const getProductBySlug = cache(async (slug: string): Promise<ProductFull | null> => {
-  const supabase = db();
-  const { data } = await supabase
+  const db = getDb();
+  const { data } = await db
     .from("products")
     .select(
       "*, product_images(*), product_options(*, option_values(*)), custom_fields(*), category:categories(id, name, slug)",
@@ -172,8 +169,8 @@ export function collectCategoryIds(categories: Category[], rootId: string): stri
 }
 
 export const getPages = cache(async (): Promise<Page[]> => {
-  const supabase = db();
-  const { data } = await supabase.from("pages").select("*").eq("is_visible", true).order("sort_order");
+  const db = getDb();
+  const { data } = await db.from("pages").select("*").eq("is_visible", true).order("sort_order");
   return (data as Page[]) ?? [];
 });
 
@@ -183,9 +180,9 @@ export const getPageBySlug = cache(async (slug: string): Promise<Page | null> =>
 });
 
 export async function getSitemapData() {
-  const supabase = db();
+  const db = getDb();
   const [products, categories, pages] = await Promise.all([
-    supabase.from("products").select("slug, updated_at").eq("is_visible", true),
+    db.from("products").select("slug, updated_at").eq("is_visible", true),
     getCategories(),
     getPages(),
   ]);

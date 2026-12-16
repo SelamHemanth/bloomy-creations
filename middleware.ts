@@ -1,35 +1,34 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/local/session";
+import { ADMIN_COOKIE, CUSTOMER_COOKIE, readCustomerToken, verifyAdminToken } from "@/lib/auth/session";
+
+/** Only same-site paths; `//host` would leave the site. */
+const safeNext = (next: string | null) => (next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
+
+function redirectTo(request: NextRequest, pathname: string, next?: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = next ? `?next=${encodeURIComponent(next)}` : "";
+  return NextResponse.redirect(url);
+}
 
 export async function middleware(request: NextRequest) {
-  const { response, user } = isSupabaseConfigured
-    ? await updateSession(request)
-    : {
-        response: NextResponse.next({ request }),
-        user: (await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) ? { id: "local" } : null,
-      };
-  const { pathname } = request.nextUrl;
-  const isLogin = pathname === "/admin/login";
+  const { pathname, search } = request.nextUrl;
 
-  if (!user && !isLogin) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin/login";
-    url.search = pathname === "/admin" ? "" : `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(url);
+  if (pathname.startsWith("/admin")) {
+    const isAdmin = await verifyAdminToken(request.cookies.get(ADMIN_COOKIE)?.value);
+    const isLogin = pathname === "/admin/login";
+    if (!isAdmin && !isLogin) return redirectTo(request, "/admin/login", pathname === "/admin" ? undefined : pathname);
+    if (isAdmin && isLogin) return redirectTo(request, "/admin/dashboard");
+    return NextResponse.next();
   }
 
-  if (user && isLogin) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin/dashboard";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
-
-  return response;
+  const customer = await readCustomerToken(request.cookies.get(CUSTOMER_COOKIE)?.value);
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+  if (!customer && !isAuthPage) return redirectTo(request, "/login", pathname + search);
+  if (customer && isAuthPage) return redirectTo(request, safeNext(request.nextUrl.searchParams.get("next")));
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/account", "/account/:path*", "/cart", "/login", "/signup"],
 };

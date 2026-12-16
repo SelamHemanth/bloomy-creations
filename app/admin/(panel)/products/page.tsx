@@ -24,10 +24,10 @@ export default async function AdminProductsPage({
   searchParams: Promise<{ q?: string; category?: string; stock?: string }>;
 }) {
   const { q = "", category = "", stock = "" } = await searchParams;
-  const { supabase } = await getAdminSession();
+  const { db } = await getAdminSession();
   const settings = await getSettings();
 
-  let query = supabase
+  let query = db
     .from("products")
     .select("*, product_images(url, sort_order)")
     .order("created_at", { ascending: false })
@@ -40,7 +40,7 @@ export default async function AdminProductsPage({
 
   const [{ data: products }, { data: categories }] = await Promise.all([
     query,
-    supabase.from("categories").select("id, name").order("name"),
+    db.from("categories").select("id, name").order("name"),
   ]);
   const list = (products as ProductWithImages[]) ?? [];
   const catName = new Map(((categories as Pick<Category, "id" | "name">[]) ?? []).map((c) => [c.id, c.name]));
@@ -65,7 +65,7 @@ export default async function AdminProductsPage({
         <select name="category" defaultValue={category} className={selectClass}>
           <option value="">All categories</option>
           <option value="none">Uncategorised</option>
-          {(categories ?? []).map((c) => (
+          {((categories ?? []) as { id: string; name: string }[]).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>

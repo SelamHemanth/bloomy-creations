@@ -13,19 +13,23 @@ import {
   Menu,
   Package,
   Settings,
+  ShoppingBag,
+  Tag,
   Truck,
+  Users,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { getBrowserClient } from "@/lib/supabase/browser";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { localLogout } from "../login/local-actions";
+import { adminLogout } from "../login/login-actions";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
+  { href: "/admin/coupons", label: "Coupons", icon: Tag },
+  { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/banners", label: "Banners & Ads", icon: Megaphone },
   { href: "/admin/pages", label: "Pages", icon: FileText },
   { href: "/admin/delivery", label: "Delivery", icon: Truck },
@@ -91,8 +95,7 @@ export function SignOutButton() {
       variant="outline"
       className="w-full"
       onClick={async () => {
-        if (isSupabaseConfigured) await getBrowserClient().auth.signOut();
-        else await localLogout();
+        await adminLogout();
         router.replace("/admin/login");
         router.refresh();
       }}

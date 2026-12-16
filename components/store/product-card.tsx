@@ -4,6 +4,7 @@ import { ImageIcon, Truck } from "lucide-react";
 import { formatPrice } from "@/lib/settings";
 import type { ProductWithImages } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { WishlistButton } from "@/components/OrderOnInstagram";
 
 export function discountPercent(price: number, sale: number | null) {
   if (sale === null || price <= 0 || sale >= price) return 0;
@@ -84,6 +85,8 @@ export function ProductCard({
           )}
         </div>
 
+        <WishlistButton productId={product.id} slug={product.slug} className="absolute top-2 right-2 size-8" />
+
         {soldOut && (
           <div className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-semibold text-white">Sold out</div>
         )}
@@ -118,7 +121,7 @@ export function ProductCard({
                 : "border-primary bg-secondary text-primary group-hover:bg-primary group-hover:text-primary-foreground",
             )}
           >
-            {soldOut ? "VIEW" : "ORDER"}
+            {soldOut ? "VIEW" : "BUY"}
           </span>
         </div>
       </div>

@@ -106,3 +106,116 @@ export type Page = {
   show_in_footer: boolean;
   sort_order: number;
 };
+
+export type Address = {
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+
+export type Customer = {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  phone: string;
+  address: Address | null;
+  created_at: string;
+};
+
+/** Stored customer row; never send to the browser. */
+export type CustomerRecord = Customer & { password_hash: string; session_version: number };
+
+export type ChosenOption = { name: string; value: string };
+export type FilledField = { label: string; value: string };
+
+export type CartItem = {
+  id: string;
+  customer_id: string;
+  product_id: string;
+  quantity: number;
+  options: ChosenOption[];
+  custom_fields: FilledField[];
+  created_at: string;
+};
+
+export type WishlistItem = { id: string; customer_id: string; product_id: string; created_at: string };
+
+export const ORDER_STATUSES = [
+  "placed",
+  "confirmed",
+  "packed",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export type OrderItem = {
+  product_id: string;
+  name: string;
+  slug: string;
+  sku: string | null;
+  image: string | null;
+  unit_price: number;
+  quantity: number;
+  options: ChosenOption[];
+  custom_fields: FilledField[];
+  line_total: number;
+};
+
+export type TrackingEvent = { status: OrderStatus; note: string; at: string };
+
+export type OrderDelivery = {
+  address: Address | null;
+  speed: "normal" | "urgent";
+  needed_by: string;
+};
+
+export type Order = {
+  id: string;
+  number: number;
+  customer_id: string | null;
+  customer: { name: string; username: string; email: string; phone: string };
+  items: OrderItem[];
+  subtotal: number;
+  coupon_code: string | null;
+  discount: number;
+  delivery_charge: number | null;
+  free_delivery: boolean;
+  total: number;
+  delivery: OrderDelivery;
+  status: OrderStatus;
+  courier: string;
+  tracking_number: string;
+  tracking_url: string;
+  events: TrackingEvent[];
+  admin_note: string;
+  channel: "instagram" | "whatsapp";
+  created_at: string;
+  updated_at: string;
+};
+
+export type Coupon = {
+  id: string;
+  code: string;
+  description: string;
+  type: "percent" | "flat";
+  value: number;
+  max_discount: number | null;
+  min_order: number;
+  first_order_only: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  usage_limit: number | null;
+  per_customer_limit: number | null;
+  is_active: boolean;
+  is_public: boolean;
+  created_at: string;
+};

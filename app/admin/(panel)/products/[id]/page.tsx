@@ -11,14 +11,14 @@ const byOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await getAdminSession();
+  const { db } = await getAdminSession();
   const [{ data: product }, { data: categories }, settings] = await Promise.all([
-    supabase
+    db
       .from("products")
       .select("*, product_images(*), product_options(*, option_values(*)), custom_fields(*)")
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("categories").select("id, name, parent_id").order("sort_order").order("name"),
+    db.from("categories").select("id, name, parent_id").order("sort_order").order("name"),
     getSettings(),
   ]);
   if (!product) notFound();

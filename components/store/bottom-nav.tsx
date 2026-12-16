@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, LayoutGrid, Search } from "lucide-react";
-import { InstagramIcon } from "@/components/icons";
+import { House, LayoutGrid, Search, ShoppingBag, UserRound } from "lucide-react";
+import { useSession } from "@/components/account/session-provider";
+import { CountBadge } from "./header-actions";
 import { cn } from "@/lib/utils";
 
 /** App-style bottom navigation for phones. */
-export function BottomNav({ instagramUrl }: { instagramUrl: string }) {
+export function BottomNav() {
   const pathname = usePathname();
-  if (pathname.startsWith("/p/")) return null;
+  const { customer, cartCount } = useSession();
+  if (pathname.startsWith("/p/") || pathname === "/cart") return null;
 
   const items = [
     { href: "/", label: "Home", icon: House, active: pathname === "/" },
@@ -20,12 +22,19 @@ export function BottomNav({ instagramUrl }: { instagramUrl: string }) {
       active: pathname === "/categories" || pathname.startsWith("/category/"),
     },
     { href: "/shop?focus=1", label: "Search", icon: Search, active: pathname === "/shop" },
+    { href: "/cart", label: "Cart", icon: ShoppingBag, active: false, badge: cartCount },
+    {
+      href: "/account",
+      label: customer ? "Account" : "Login",
+      icon: UserRound,
+      active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/signup",
+    },
   ];
 
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
-      <div className="grid grid-cols-4">
-        {items.map(({ href, label, icon: Icon, active }) => (
+      <div className="grid grid-cols-5">
+        {items.map(({ href, label, icon: Icon, active, badge }) => (
           <Link
             key={label}
             href={href}
@@ -40,21 +49,13 @@ export function BottomNav({ instagramUrl }: { instagramUrl: string }) {
                 active ? "opacity-100" : "scale-x-0 opacity-0",
               )}
             />
-            <Icon className={cn("size-5 transition-transform duration-300", active && "-translate-y-0.5 scale-110")} />
+            <span className="relative">
+              <Icon className={cn("size-5 transition-transform duration-300", active && "-translate-y-0.5 scale-110")} />
+              <CountBadge count={badge ?? 0} className="-top-1.5 -right-2.5" />
+            </span>
             {label}
           </Link>
         ))}
-        <a
-          href={instagramUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="pressable flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground"
-        >
-          <span className="rounded-md bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] p-0.5 text-white">
-            <InstagramIcon className="size-4" />
-          </span>
-          Instagram
-        </a>
       </div>
     </nav>
   );

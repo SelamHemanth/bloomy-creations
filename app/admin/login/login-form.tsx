@@ -5,13 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getBrowserClient } from "@/lib/supabase/browser";
-import { localLogin } from "./local-actions";
+import { adminLogin } from "./login-actions";
 
-export function LoginForm({ local = false }: { local?: boolean }) {
+export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -20,9 +18,7 @@ export function LoginForm({ local = false }: { local?: boolean }) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const message = local
-      ? (await localLogin(password)).error
-      : (await getBrowserClient().auth.signInWithPassword({ email, password })).error?.message;
+    const { error: message } = await adminLogin(password);
     if (message) {
       setError(message);
       setLoading(false);
@@ -35,27 +31,13 @@ export function LoginForm({ local = false }: { local?: boolean }) {
 
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4">
-      {!local && (
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-10"
-          />
-        </div>
-      )}
       <div className="space-y-1.5">
-        <Label htmlFor="password">{local ? "Admin password" : "Password"}</Label>
+        <Label htmlFor="password">Admin password</Label>
         <Input
           id="password"
           type="password"
           autoComplete="current-password"
-          autoFocus={local}
+          autoFocus
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}

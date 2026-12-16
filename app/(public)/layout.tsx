@@ -1,12 +1,21 @@
-import { getCategories, getLiveBanners, getPages, getSettings } from "@/lib/data";
-import { instagramDmUrl } from "@/lib/instagram";
+import {
+  getCategories,
+  getLiveBanners,
+  getPages,
+  getSettings,
+} from "@/lib/data";
 import { AnnouncementBar } from "@/components/store/announcement-bar";
 import { Header } from "@/components/store/header";
 import { Footer } from "@/components/store/footer";
 import { BottomNav } from "@/components/store/bottom-nav";
 import { PopupBanner } from "@/components/store/popup-banner";
+import { SessionProvider } from "@/components/account/session-provider";
 
-export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+export default async function PublicLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [settings, categories, banners, pages] = await Promise.all([
     getSettings(),
     getCategories(),
@@ -15,13 +24,15 @@ export default async function PublicLayout({ children }: { children: React.React
   ]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <AnnouncementBar items={banners.announcement} />
-      <Header settings={settings} categories={categories} />
-      <div className="flex-1">{children}</div>
-      <Footer settings={settings} categories={categories} pages={pages} />
-      <BottomNav instagramUrl={instagramDmUrl(settings.instagram_username)} />
-      <PopupBanner banner={banners.popup[0]} />
-    </div>
+    <SessionProvider>
+      <div className="flex min-h-dvh flex-col">
+        <AnnouncementBar items={banners.announcement} />
+        <Header settings={settings} categories={categories} />
+        <div className="flex-1">{children}</div>
+        <Footer settings={settings} categories={categories} pages={pages} />
+        <BottomNav />
+        <PopupBanner banner={banners.popup[0]} />
+      </div>
+    </SessionProvider>
   );
 }

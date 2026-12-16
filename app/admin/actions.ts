@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "@/lib/db/client";
 import { requireAdmin } from "@/lib/admin";
 import { slugify } from "@/lib/slug";
 import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/settings";
@@ -9,10 +9,10 @@ import type { Banner, Category, CustomField, Page, Product, ProductImage, Produc
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
-async function run<T>(fn: (supabase: SupabaseClient) => Promise<T>): Promise<ActionResult<T>> {
+async function run<T>(fn: (db: DbClient) => Promise<T>): Promise<ActionResult<T>> {
   try {
-    const supabase = await requireAdmin();
-    const data = await fn(supabase);
+    const db = await requireAdmin();
+    const data = await fn(db);
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (e) {
@@ -31,11 +31,11 @@ function checkRow<T>(res: { data: T; error: { message: string } | null }): NonNu
   return res.data as NonNullable<T>;
 }
 
-async function uniqueSlug(supabase: SupabaseClient, table: string, wanted: string, excludeId?: string) {
+async function uniqueSlug(db: DbClient, table: string, wanted: string, excludeId?: string) {
   const base = slugify(wanted) || "item";
   let candidate = base;
   for (let i = 2; i < 100; i++) {
-    let q = supabase.from(table).select("id").eq("slug", candidate);
+    let q = db.from(table).select("id").eq("slug", candidate);
     if (excludeId) q = q.neq("id", excludeId);
     const { data } = await q.maybeSingle();
     if (!data) return candidate;
@@ -52,12 +52,12 @@ const emptyToNull = (v: string | null | undefined) => (v && v.trim() ? v.trim() 
 export type CategoryInput = Omit<Category, "id"> & { id?: string };
 
 export async function saveCategory(input: CategoryInput) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     if (!input.name.trim()) throw new Error("Name is required");
     if (input.id && input.parent_id === input.id) throw new Error("A category cannot be its own parent");
     const row = {
       name: input.name.trim(),
-      slug: await uniqueSlug(supabase, "categories", input.slug || input.name, input.id),
+      slug: await uniqueSlug(db, "categories", input.slug || input.name, input.id),
       parent_id: input.parent_id || null,
       image: emptyToNull(input.image),
       description: emptyToNull(input.description),
@@ -65,15 +65,15 @@ export async function saveCategory(input: CategoryInput) {
       is_visible: input.is_visible,
     };
     const saved = input.id
-      ? checkRow(await supabase.from("categories").update(row).eq("id", input.id).select("id").single())
-      : checkRow(await supabase.from("categories").insert(row).select("id").single());
+      ? checkRow(await db.from("categories").update(row).eq("id", input.id).select("id").single())
+      : checkRow(await db.from("categories").insert(row).select("id").single());
     return saved.id as string;
   });
 }
 
 export async function deleteCategory(id: string) {
-  return run(async (supabase) => {
-    check(await supabase.from("categories").delete().eq("id", id));
+  return run(async (db) => {
+    check(await db.from("categories").delete().eq("id", id));
   });
 }
 
@@ -88,7 +88,7 @@ export type ProductInput = Omit<Product, "id" | "created_at" | "effective_price"
 };
 
 export async function saveProduct(input: ProductInput) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     if (!input.name.trim()) throw new Error("Product name is required");
     const price = Number(input.price);
     if (Number.isNaN(price) || price < 0) throw new Error("Enter a valid price");
@@ -97,7 +97,7 @@ export async function saveProduct(input: ProductInput) {
 
     const row = {
       name: input.name.trim(),
-      slug: await uniqueSlug(supabase, "products", input.slug || input.name, input.id),
+      slug: await uniqueSlug(db, "products", input.slug || input.name, input.id),
       sku: emptyToNull(input.sku),
       description: emptyToNull(input.description),
       price,
@@ -118,30 +118,30 @@ export async function saveProduct(input: ProductInput) {
     };
 
     const { id } = input.id
-      ? checkRow(await supabase.from("products").update(row).eq("id", input.id).select("id").single())
-      : checkRow(await supabase.from("products").insert(row).select("id").single());
+      ? checkRow(await db.from("products").update(row).eq("id", input.id).select("id").single())
+      : checkRow(await db.from("products").insert(row).select("id").single());
 
-    await replaceProductChildren(supabase, id, input);
+    await replaceProductChildren(db, id, input);
     return id as string;
   });
 }
 
 async function replaceProductChildren(
-  supabase: SupabaseClient,
+  db: DbClient,
   productId: string,
   input: Pick<ProductInput, "images" | "options" | "custom_fields">,
 ) {
-  check(await supabase.from("product_images").delete().eq("product_id", productId));
-  check(await supabase.from("product_options").delete().eq("product_id", productId));
-  check(await supabase.from("custom_fields").delete().eq("product_id", productId));
+  check(await db.from("product_images").delete().eq("product_id", productId));
+  check(await db.from("product_options").delete().eq("product_id", productId));
+  check(await db.from("custom_fields").delete().eq("product_id", productId));
 
   const images = input.images.filter((i) => i.url).map((i, idx) => ({ product_id: productId, url: i.url, sort_order: idx }));
-  if (images.length) check(await supabase.from("product_images").insert(images));
+  if (images.length) check(await db.from("product_images").insert(images));
 
   const options = input.options.filter((o) => o.name.trim() && o.option_values.some((v) => v.value.trim()));
   for (const [idx, option] of options.entries()) {
     const saved = checkRow(
-      await supabase
+      await db
         .from("product_options")
         .insert({ product_id: productId, name: option.name.trim(), sort_order: idx })
         .select("id")
@@ -155,7 +155,7 @@ async function replaceProductChildren(
         extra_price: Number(v.extra_price) || 0,
         sort_order: vIdx,
       }));
-    check(await supabase.from("option_values").insert(values));
+    check(await db.from("option_values").insert(values));
   }
 
   const fields = input.custom_fields
@@ -167,19 +167,19 @@ async function replaceProductChildren(
       required: f.required,
       sort_order: idx,
     }));
-  if (fields.length) check(await supabase.from("custom_fields").insert(fields));
+  if (fields.length) check(await db.from("custom_fields").insert(fields));
 }
 
 export async function deleteProduct(id: string) {
-  return run(async (supabase) => {
-    check(await supabase.from("products").delete().eq("id", id));
+  return run(async (db) => {
+    check(await db.from("products").delete().eq("id", id));
   });
 }
 
 export async function duplicateProduct(id: string) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     const source = checkRow(
-      await supabase
+      await db
         .from("products")
         .select("*, product_images(*), product_options(*, option_values(*)), custom_fields(*)")
         .eq("id", id)
@@ -198,14 +198,14 @@ export async function duplicateProduct(id: string) {
     void _id; void _c; void _u; void _e;
     const name = `${rest.name} (copy)`;
     const copy = checkRow(
-      await supabase
+      await db
         .from("products")
-        .insert({ ...rest, name, slug: await uniqueSlug(supabase, "products", name), is_visible: false })
+        .insert({ ...rest, name, slug: await uniqueSlug(db, "products", name), is_visible: false })
         .select("id")
         .single(),
     );
     const byOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order;
-    await replaceProductChildren(supabase, copy.id, {
+    await replaceProductChildren(db, copy.id, {
       images: [...product_images].sort(byOrder),
       options: [...product_options]
         .sort(byOrder)
@@ -219,9 +219,9 @@ export async function duplicateProduct(id: string) {
 const TOGGLEABLE = ["is_visible", "is_featured", "is_new", "is_bestseller", "free_delivery"] as const;
 
 export async function toggleProductFlag(id: string, field: (typeof TOGGLEABLE)[number], value: boolean) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     if (!TOGGLEABLE.includes(field)) throw new Error("Invalid field");
-    check(await supabase.from("products").update({ [field]: value }).eq("id", id));
+    check(await db.from("products").update({ [field]: value }).eq("id", id));
   });
 }
 
@@ -231,7 +231,7 @@ export async function toggleProductFlag(id: string, field: (typeof TOGGLEABLE)[n
 export type BannerInput = Omit<Banner, "id"> & { id?: string };
 
 export async function saveBanner(input: BannerInput) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     if (input.placement === "announcement" && !input.title?.trim()) throw new Error("Announcement text is required");
     if (input.placement !== "announcement" && !input.image_desktop && !input.image_mobile && !input.title?.trim()) {
       throw new Error("Add an image or a title");
@@ -252,20 +252,20 @@ export async function saveBanner(input: BannerInput) {
     if (row.start_date && row.end_date && new Date(row.start_date) > new Date(row.end_date)) {
       throw new Error("End date must be after start date");
     }
-    if (input.id) check(await supabase.from("banners").update(row).eq("id", input.id));
-    else check(await supabase.from("banners").insert(row));
+    if (input.id) check(await db.from("banners").update(row).eq("id", input.id));
+    else check(await db.from("banners").insert(row));
   });
 }
 
 export async function deleteBanner(id: string) {
-  return run(async (supabase) => {
-    check(await supabase.from("banners").delete().eq("id", id));
+  return run(async (db) => {
+    check(await db.from("banners").delete().eq("id", id));
   });
 }
 
 export async function toggleBanner(id: string, isActive: boolean) {
-  return run(async (supabase) => {
-    check(await supabase.from("banners").update({ is_active: isActive }).eq("id", id));
+  return run(async (db) => {
+    check(await db.from("banners").update({ is_active: isActive }).eq("id", id));
   });
 }
 
@@ -274,12 +274,12 @@ export async function toggleBanner(id: string, isActive: boolean) {
 // ---------------------------------------------------------------------------
 export type PageInput = Omit<Page, "id"> & { id?: string };
 
-const RESERVED_SLUGS = ["admin", "shop", "category", "p", "api", "search", "categories", "pay", "media"];
+const RESERVED_SLUGS = ["admin", "shop", "category", "p", "api", "search", "categories", "pay", "media", "login", "signup", "account", "cart", "forgot-password", "reset-password"];
 
 export async function savePage(input: PageInput) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     if (!input.title.trim()) throw new Error("Title is required");
-    const slug = await uniqueSlug(supabase, "pages", input.slug || input.title, input.id);
+    const slug = await uniqueSlug(db, "pages", input.slug || input.title, input.id);
     if (RESERVED_SLUGS.includes(slug)) throw new Error(`"${slug}" is reserved, choose another URL`);
     const row = {
       title: input.title.trim(),
@@ -290,15 +290,15 @@ export async function savePage(input: PageInput) {
       sort_order: Number(input.sort_order) || 0,
     };
     const saved = input.id
-      ? checkRow(await supabase.from("pages").update(row).eq("id", input.id).select("id").single())
-      : checkRow(await supabase.from("pages").insert(row).select("id").single());
+      ? checkRow(await db.from("pages").update(row).eq("id", input.id).select("id").single())
+      : checkRow(await db.from("pages").insert(row).select("id").single());
     return saved.id as string;
   });
 }
 
 export async function deletePage(id: string) {
-  return run(async (supabase) => {
-    check(await supabase.from("pages").delete().eq("id", id));
+  return run(async (db) => {
+    check(await db.from("pages").delete().eq("id", id));
   });
 }
 
@@ -306,11 +306,11 @@ export async function deletePage(id: string) {
 // Settings
 // ---------------------------------------------------------------------------
 export async function saveSettings(values: Partial<StoreSettings>) {
-  return run(async (supabase) => {
+  return run(async (db) => {
     const rows = Object.entries(values)
       .filter(([key]) => key in DEFAULT_SETTINGS)
       .map(([key, value]) => ({ key, value }));
     if (!rows.length) return;
-    check(await supabase.from("settings").upsert(rows, { onConflict: "key" }));
+    check(await db.from("settings").upsert(rows, { onConflict: "key" }));
   });
 }

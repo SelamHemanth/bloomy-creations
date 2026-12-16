@@ -4,12 +4,11 @@ import { notFound } from "next/navigation";
 import { ChevronRight, Clock, PackageCheck, Truck } from "lucide-react";
 import { getProductBySlug, getProducts, getSettings } from "@/lib/data";
 import { formatPrice } from "@/lib/settings";
-import { SITE_URL } from "@/lib/supabase/env";
+import { SITE_URL } from "@/lib/site";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductRail } from "@/components/store/product-rail";
 import { discountPercent } from "@/components/store/product-card";
-import { OrderPanel } from "@/components/OrderOnInstagram";
-import { isUpiEnabled } from "@/lib/upi";
+import { OrderPanel, WishlistButton } from "@/components/OrderOnInstagram";
 
 export const revalidate = 60;
 
@@ -86,8 +85,9 @@ export default async function ProductPage({ params }: Props) {
       </nav>
 
       <div className="grid gap-6 md:grid-cols-2 lg:gap-10">
-        <div className="md:sticky md:top-32 md:self-start">
+        <div className="relative md:sticky md:top-32 md:self-start">
           <ProductGallery images={product.product_images} name={product.name} />
+          <WishlistButton productId={product.id} slug={product.slug} className="absolute top-3 right-3 z-10 size-11" />
         </div>
 
         <div className="space-y-5 px-4 md:px-0">
@@ -119,7 +119,7 @@ export default async function ProductPage({ params }: Props) {
                 MRP <span className="line-through">{formatPrice(product.price, currency)}</span>
               </span>
             )}
-            <p className="w-full text-xs text-muted-foreground">+ delivery charges (confirmed on Instagram)</p>
+            <p className="w-full text-xs text-muted-foreground">+ delivery charges (confirmed on Instagram after you order)</p>
           </div>
 
           <div className="animate-rise flex flex-wrap gap-2 text-sm [animation-delay:120ms]">
@@ -151,7 +151,6 @@ export default async function ProductPage({ params }: Props) {
               id: product.id,
               name: product.name,
               slug: product.slug,
-              sku: product.sku,
               basePrice: product.effective_price,
               freeDelivery: product.free_delivery,
               soldOut: product.stock_status === "out_of_stock",
@@ -159,18 +158,10 @@ export default async function ProductPage({ params }: Props) {
               customFields: product.custom_fields,
             }}
             settings={{
-              storeName: settings.store_name,
               currency,
-              instagramUsername: settings.instagram_username,
-              whatsappNumber: settings.show_whatsapp ? settings.whatsapp_number : "",
-              messageTemplate: settings.message_template,
-              showLocationForm: settings.show_location_form,
-              locationRequired: settings.location_required,
               freeDeliveryEnabled: settings.free_delivery_enabled,
               freeDeliveryAbove: settings.free_delivery_above,
-              upiEnabled: isUpiEnabled(settings),
             }}
-            siteUrl={SITE_URL}
           />
 
           <div className="animate-rise space-y-2 rounded-2xl border bg-secondary/40 p-4 text-sm">

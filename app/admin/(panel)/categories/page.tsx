@@ -5,10 +5,10 @@ import { CategoryManager } from "./category-manager";
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
-  const { supabase } = await getAdminSession();
+  const { db } = await getAdminSession();
   const [{ data: categories }, { data: counts }] = await Promise.all([
-    supabase.from("categories").select("*").order("sort_order").order("name"),
-    supabase.from("products").select("category_id"),
+    db.from("categories").select("*").order("sort_order").order("name"),
+    db.from("products").select("category_id"),
   ]);
   const productCounts: Record<string, number> = {};
   for (const row of counts ?? []) {

@@ -71,3 +71,51 @@ export function buildOrderMessage(template: string, d: OrderDetails) {
     .join("\n")
     .trim();
 }
+
+type PlacedOrder = {
+  number: number;
+  items: { name: string; sku: string | null; unit_price: number; quantity: number; options: { name: string; value: string }[]; custom_fields: { label: string; value: string }[] }[];
+  subtotal: number;
+  coupon_code: string | null;
+  discount: number;
+  free_delivery: boolean;
+  delivery: {
+    address: { name: string; phone: string; line1: string; line2: string; landmark: string; city: string; state: string; pincode: string } | null;
+    speed: "normal" | "urgent";
+    needed_by: string;
+  };
+};
+
+export function formatAddress(a: NonNullable<PlacedOrder["delivery"]["address"]>) {
+  return [a.line1, a.line2, a.landmark && `Near ${a.landmark}`, [a.city, a.state].filter(Boolean).join(", "), a.pincode]
+    .map((s) => (s || "").trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The DM a customer sends after placing an order on the website. */
+export function buildPlacedOrderMessage(o: PlacedOrder, opts: { storeName: string; currency: string; trackUrl: string }) {
+  const price = (n: number) => formatPrice(n, opts.currency);
+  const lines = [`Hi ${opts.storeName}! I placed order #${o.number} on your website.`, ""];
+  o.items.forEach((item, i) => {
+    lines.push(`${i + 1}. ${item.name}${item.sku ? ` (${item.sku})` : ""}`);
+    lines.push(`   ${price(item.unit_price)} x ${item.quantity} = ${price(item.unit_price * item.quantity)}`);
+    for (const opt of item.options) lines.push(`   ${opt.name}: ${opt.value}`);
+    for (const f of item.custom_fields) lines.push(`   ${f.label}: ${f.value}`);
+  });
+  lines.push("", `Subtotal: ${price(o.subtotal)}`);
+  if (o.coupon_code && o.discount > 0) lines.push(`Coupon ${o.coupon_code}: -${price(o.discount)}`);
+  lines.push(`Total: ${price(o.subtotal - o.discount)} + delivery`);
+  const a = o.delivery.address;
+  if (a) {
+    lines.push("", `Deliver to: ${a.name}, ${a.phone}`, formatAddress(a));
+  }
+  if (o.delivery.speed === "urgent") {
+    lines.push(`Delivery: Urgent${o.delivery.needed_by ? ` (need by ${formatDate(o.delivery.needed_by)})` : ""}`);
+  } else if (o.delivery.needed_by) {
+    lines.push(`Needed by: ${formatDate(o.delivery.needed_by)}`);
+  }
+  lines.push(o.free_delivery ? "Delivery charge: FREE" : "Please share the delivery charge.");
+  lines.push("", `Order details: ${opts.trackUrl}`);
+  return lines.join("\n");
+}

@@ -4,7 +4,7 @@ import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "sonner";
 import { getSettings } from "@/lib/data";
 import { buildThemeCss } from "@/lib/theme";
-import { SITE_URL } from "@/lib/supabase/env";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"] });

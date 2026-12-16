@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getSitemapData } from "@/lib/data";
-import { SITE_URL } from "@/lib/supabase/env";
+import { SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
 

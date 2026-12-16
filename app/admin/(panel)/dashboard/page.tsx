@@ -8,18 +8,18 @@ import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const { supabase } = await getAdminSession();
+  const { db } = await getAdminSession();
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
   const [total, hidden, outOfStock, categories, clicksIg, clicksWa, top, outList] = await Promise.all([
-    supabase.from("products").select("id", { count: "exact", head: true }),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("is_visible", false),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("stock_status", "out_of_stock"),
-    supabase.from("categories").select("id", { count: "exact", head: true }),
-    supabase.from("order_clicks").select("id", { count: "exact", head: true }).eq("channel", "instagram").gte("created_at", since),
-    supabase.from("order_clicks").select("id", { count: "exact", head: true }).eq("channel", "whatsapp").gte("created_at", since),
-    supabase.rpc("top_clicked_products", { days: 30, max_rows: 8 }),
-    supabase
+    db.from("products").select("id", { count: "exact", head: true }),
+    db.from("products").select("id", { count: "exact", head: true }).eq("is_visible", false),
+    db.from("products").select("id", { count: "exact", head: true }).eq("stock_status", "out_of_stock"),
+    db.from("categories").select("id", { count: "exact", head: true }),
+    db.from("order_clicks").select("id", { count: "exact", head: true }).eq("channel", "instagram").gte("created_at", since),
+    db.from("order_clicks").select("id", { count: "exact", head: true }).eq("channel", "whatsapp").gte("created_at", since),
+    db.rpc("top_clicked_products", { days: 30, max_rows: 8 }),
+    db
       .from("products")
       .select("id, name")
       .or("stock_status.eq.out_of_stock,stock_qty.lte.3")
@@ -121,7 +121,7 @@ export default async function DashboardPage() {
             <p className="mt-3 text-sm text-muted-foreground">All good. No sold-out or low-stock products.</p>
           ) : (
             <ul className="mt-3 flex flex-wrap gap-2">
-              {(outList.data ?? []).map((p) => (
+              {((outList.data ?? []) as { id: string; name: string }[]).map((p) => (
                 <li key={p.id}>
                   <Link
                     href={`/admin/products/${p.id}`}

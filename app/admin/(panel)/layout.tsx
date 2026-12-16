@@ -11,26 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPanelLayout({ children }: { children: React.ReactNode }) {
-  const [{ user, isAdmin }, settings] = await Promise.all([getAdminSession(), getSettings()]);
-
-  if (!isAdmin) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center p-4">
-        <div className="max-w-md rounded-2xl border p-6 text-center">
-          <h1 className="text-xl font-semibold">Not an admin</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            <b>{user.email}</b> is signed in but is not in the <code>admins</code> table. In Supabase SQL Editor run:
-          </p>
-          <pre className="mt-3 overflow-x-auto rounded-lg bg-muted p-3 text-left text-xs">
-            {`insert into public.admins (email)\nvalues ('${user.email}');`}
-          </pre>
-          <div className="mt-4">
-            <SignOutButton />
-          </div>
-        </div>
-      </main>
-    );
-  }
+  const [{ user }, settings] = await Promise.all([getAdminSession(), getSettings()]);
 
   return (
     <div className="min-h-dvh bg-muted/40">

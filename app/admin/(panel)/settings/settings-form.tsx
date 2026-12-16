@@ -12,7 +12,7 @@ import { SettingsForm } from "@/components/admin/settings-form";
 import { LogoMark } from "@/components/logo";
 import { buildOrderMessage } from "@/lib/orderMessage";
 import { cleanInstagramUsername } from "@/lib/instagram";
-import { SITE_URL } from "@/lib/supabase/env";
+import { SITE_URL } from "@/lib/site";
 import { cleanUpiId, isUpiEnabled, isValidUpiId, parseAmount } from "@/lib/upi";
 import { DEFAULT_MESSAGE_TEMPLATE, FONT_OPTIONS, type FontKey, type StoreSettings } from "@/lib/settings";
 

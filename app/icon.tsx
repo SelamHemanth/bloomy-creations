@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getSettings } from "@/lib/data";
 import { FlowerSvg, brandColors } from "@/lib/brand-image";
-import { resolveImageSrc } from "@/lib/local/media";
+import { resolveImageSrc } from "@/lib/media";
 
 export const revalidate = 3600;
 export const contentType = "image/png";
