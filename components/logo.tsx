@@ -1,11 +1,13 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /** The Bloomy Creations flower mark. Colours follow the theme (primary + brand accent). */
 export function LogoMark({ className }: { className?: string }) {
+  const gradientId = `bloomy-petal-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("size-9 shrink-0", className)}>
       <defs>
-        <linearGradient id="bloomy-petal" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--primary, #d6457a)" stopOpacity="0.55" />
           <stop offset="100%" stopColor="var(--primary, #d6457a)" />
         </linearGradient>
@@ -18,7 +20,7 @@ export function LogoMark({ className }: { className?: string }) {
             cy="17"
             rx="10"
             ry="15"
-            fill="url(#bloomy-petal)"
+            fill={`url(#${gradientId})`}
             opacity="0.9"
             transform={`rotate(${deg} 32 32)`}
           />

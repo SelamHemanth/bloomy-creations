@@ -7,17 +7,23 @@ everything from a private admin panel at `/admin`.
 Built with Next.js 15, Tailwind CSS, shadcn/ui and Supabase (database, image storage, admin login).
 Hosting on Vercel. Both have free plans that are enough to start.
 
-> Until Supabase is connected, the site runs in **demo mode** with sample products so you can preview the design.
-
 ---
 
-## 1. Run it on your computer
+## 1. Run it on your computer (local mode)
+
+Without Supabase the site runs in **local mode**: products, categories, banners, pages and settings are saved
+to `.local-data/db.json` and uploaded photos to `.local-data/uploads/`. On first run it is filled with
+sample products you can edit or delete.
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the values (step 2)
-npm run dev                  # open http://localhost:3000
+cp .env.example .env.local   # set ADMIN_PASSWORD and ADMIN_SESSION_SECRET (any long random text)
+npm run build && npm start   # open http://localhost:3000, admin at /admin
 ```
+
+Local mode works only on this computer. It does **not** work on Vercel (the server there cannot save
+files), so connect Supabase before putting the site online. Back up the `.local-data` folder to keep your data.
+To start fresh, stop the server and delete `.local-data`.
 
 ## 2. Set up Supabase (one time, ~10 minutes)
 
@@ -33,7 +39,8 @@ npm run dev                  # open http://localhost:3000
    insert into public.admins (email) values ('you@example.com');
    ```
 
-5. Open **Project Settings -> API** and copy the **Project URL** and the **anon public** key into `.env.local`:
+5. Open **Project Settings -> API** and copy the **Project URL** and the **anon public** key into `.env.local`
+   (once these are set, the site uses Supabase instead of local mode):
 
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co

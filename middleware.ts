@@ -1,8 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/local/session";
 
 export async function middleware(request: NextRequest) {
-  const { response, user } = await updateSession(request);
+  const { response, user } = isSupabaseConfigured
+    ? await updateSession(request)
+    : {
+        response: NextResponse.next({ request }),
+        user: (await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) ? { id: "local" } : null,
+      };
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/admin/login";
 

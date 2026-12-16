@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { localLogin } from "./local-actions";
 
-export function LoginForm() {
+export function LoginForm({ local = false }: { local?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
@@ -19,9 +20,11 @@ export function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error } = await getBrowserClient().auth.signInWithPassword({ email, password });
-    if (error) {
-      setError(error.message);
+    const message = local
+      ? (await localLogin(password)).error
+      : (await getBrowserClient().auth.signInWithPassword({ email, password })).error?.message;
+    if (message) {
+      setError(message);
       setLoading(false);
       return;
     }
@@ -32,32 +35,35 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4">
+      {!local && (
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-10"
+          />
+        </div>
+      )}
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="h-10"
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{local ? "Admin password" : "Password"}</Label>
         <Input
           id="password"
           type="password"
           autoComplete="current-password"
+          autoFocus={local}
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="h-10"
         />
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="h-10 w-full" disabled={loading}>
+      {error && <p className="animate-rise text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="pressable h-10 w-full" disabled={loading}>
         {loading ? "Signing in..." : "Sign in"}
       </Button>
     </form>

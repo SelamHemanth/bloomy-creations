@@ -18,6 +18,8 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { localLogout } from "../login/local-actions";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -89,7 +91,8 @@ export function SignOutButton() {
       variant="outline"
       className="w-full"
       onClick={async () => {
-        await getBrowserClient().auth.signOut();
+        if (isSupabaseConfigured) await getBrowserClient().auth.signOut();
+        else await localLogout();
         router.replace("/admin/login");
         router.refresh();
       }}

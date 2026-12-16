@@ -8,7 +8,7 @@ import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
 import { buildOrderMessage } from "@/lib/orderMessage";
 import { instagramDmUrl, whatsappUrl } from "@/lib/instagram";
 import { formatPrice } from "@/lib/settings";
-import { getPublicClient } from "@/lib/supabase/public";
+import { logOrderClick } from "@/app/actions";
 import type { CustomField, ProductOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -67,10 +67,7 @@ async function copyText(text: string) {
 }
 
 function logClick(productId: string, channel: "instagram" | "whatsapp") {
-  getPublicClient()
-    ?.from("order_clicks")
-    .insert({ product_id: productId, channel })
-    .then(() => undefined);
+  logOrderClick(productId, channel).catch(() => undefined);
 }
 
 const inputClass =

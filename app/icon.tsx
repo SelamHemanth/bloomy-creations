@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getSettings } from "@/lib/data";
 import { FlowerSvg, brandColors } from "@/lib/brand-image";
+import { resolveImageSrc } from "@/lib/local/media";
 
 export const revalidate = 3600;
 export const contentType = "image/png";
@@ -18,6 +19,7 @@ export default async function Icon({ id }: { id: Promise<string> | string }) {
   const settings = await getSettings();
   const { primary, accent } = brandColors(settings.primary_color, settings.accent_color);
   const inner = Math.round(size * 0.78);
+  const logo = settings.logo_url ? await resolveImageSrc(settings.logo_url) : null;
 
   return new ImageResponse(
     (
@@ -32,8 +34,8 @@ export default async function Icon({ id }: { id: Promise<string> | string }) {
           borderRadius: size <= 32 ? 6 : 0,
         }}
       >
-        {settings.logo_url ? (
-          <img src={settings.logo_url} width={inner} height={inner} style={{ borderRadius: inner / 2, objectFit: "cover" }} alt="" />
+        {logo ? (
+          <img src={logo} width={inner} height={inner} style={{ borderRadius: inner / 2, objectFit: "cover" }} alt="" />
         ) : (
           <FlowerSvg size={inner} primary={primary} accent={accent} />
         )}

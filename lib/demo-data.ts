@@ -1,7 +1,6 @@
-import type { ProductQuery } from "@/lib/data";
-import type { Banner, Category, Page, ProductFull, ProductWithImages } from "@/lib/types";
+import type { Banner, Category, Page, ProductFull } from "@/lib/types";
 
-/** Sample catalogue shown only while Supabase is not configured. */
+/** Sample catalogue used to seed the local database on first run. */
 
 const cat = (id: string, name: string, image: string, sort: number, description: string): Category => ({
   id,
@@ -178,36 +177,3 @@ export const DEMO_PAGES: Page[] = [
     sort_order: 3,
   },
 ];
-
-export function demoProducts(query: ProductQuery): { products: ProductWithImages[]; count: number } {
-  let list = DEMO_PRODUCTS.filter((p) => {
-    const q = query.q?.toLowerCase();
-    if (q && !`${p.name} ${p.description} ${p.sku}`.toLowerCase().includes(q)) return false;
-    if (query.categoryIds?.length && !query.categoryIds.includes(p.category_id ?? "")) return false;
-    if (query.tag && !p.tags.includes(query.tag)) return false;
-    if (query.min !== undefined && p.effective_price < query.min) return false;
-    if (query.max !== undefined && p.effective_price > query.max) return false;
-    if (query.inStockOnly && p.stock_status === "out_of_stock") return false;
-    if (query.featured && !p.is_featured) return false;
-    if (query.isNew && !p.is_new) return false;
-    if (query.bestseller && !p.is_bestseller) return false;
-    if (query.onSale && p.sale_price === null) return false;
-    if (query.excludeId && p.id === query.excludeId) return false;
-    return true;
-  });
-  list = [...list].sort((a, b) => {
-    switch (query.sort) {
-      case "price_asc":
-        return a.effective_price - b.effective_price;
-      case "price_desc":
-        return b.effective_price - a.effective_price;
-      case "name":
-        return a.name.localeCompare(b.name);
-      default:
-        return b.created_at.localeCompare(a.created_at);
-    }
-  });
-  const limit = query.limit ?? 24;
-  const from = (Math.max(1, query.page ?? 1) - 1) * limit;
-  return { products: list.slice(from, from + limit), count: list.length };
-}
