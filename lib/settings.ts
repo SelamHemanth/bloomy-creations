@@ -41,6 +41,13 @@ export type StoreSettings = {
   upi_id: string;
   upi_name: string;
   upi_qr_image: string;
+  /** Applied festive theme id, or "" for the normal look. */
+  festive_theme: string;
+  /** ISO date-time after which the festive theme switches off, or "". */
+  festive_until: string;
+  festive_greeting: string;
+  festive_subline: string;
+  festive_effects: boolean;
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -69,6 +76,11 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   upi_id: "",
   upi_name: "",
   upi_qr_image: "",
+  festive_theme: "",
+  festive_until: "",
+  festive_greeting: "",
+  festive_subline: "",
+  festive_effects: true,
 };
 
 export function mergeSettings(rows: { key: string; value: unknown }[] | null | undefined): StoreSettings {

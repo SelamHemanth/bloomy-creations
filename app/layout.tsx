@@ -4,6 +4,7 @@ import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "sonner";
 import { getSettings } from "@/lib/data";
 import { buildThemeCss } from "@/lib/theme";
+import { activeFestiveTheme } from "@/lib/festive-themes";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -38,7 +39,8 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     width: "device-width",
     initialScale: 1,
-    themeColor: /^#[0-9a-f]{6}$/i.test(settings.primary_color) ? settings.primary_color : "#d6457a",
+    themeColor: activeFestiveTheme(settings)?.primary ?? (/^#[0-9a-f]{6}$/i.test(settings.primary_color) ? settings.primary_color : "#d6457a"),
+    viewportFit: "cover",
   };
 }
 

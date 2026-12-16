@@ -38,7 +38,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       <form className="mb-3 flex max-w-md items-center gap-2 rounded-lg border bg-background px-3">
         <Search className="size-4 text-muted-foreground" />
         <input type="hidden" name="status" value={status} />
-        <input name="q" defaultValue={q} placeholder="Search order #, name, phone, email" className="h-9 flex-1 bg-transparent text-sm outline-none" />
+        <input name="q" defaultValue={q} placeholder="Search order #, name, phone, email" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </form>
 
       <div className="no-scrollbar -mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">

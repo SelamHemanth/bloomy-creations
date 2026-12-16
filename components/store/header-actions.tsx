@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShoppingBag, UserRound } from "lucide-react";
+import { Bell, Heart, ShoppingBag, UserRound } from "lucide-react";
 import { useSession } from "@/components/account/session-provider";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export function CountBadge({ count, className }: { count: number; className?: st
 }
 
 export function HeaderActions() {
-  const { customer, cartCount, wishlist, loading } = useSession();
+  const { customer, cartCount, wishlist, unread, loading } = useSession();
   const iconLink = "pressable relative flex items-center gap-1.5 rounded-xl p-2 text-sm font-semibold transition hover:bg-muted";
 
   return (
@@ -29,9 +29,15 @@ export function HeaderActions() {
       <Link href="/account" className={cn(iconLink, "hidden md:flex")} aria-label="Account">
         <UserRound className="size-5" />
         <span className={cn("max-w-28 truncate transition-opacity", loading && "opacity-0")}>
-          {customer ? customer.name.split(" ")[0] : "Login"}
+          {customer ? customer.name.split(" ")[0] : "Account"}
         </span>
       </Link>
+      {customer && (
+        <Link href="/account/notifications" className={iconLink} aria-label={`Notifications${unread ? ` (${unread} new)` : ""}`}>
+          <Bell className={cn("size-5", unread > 0 && "animate-wiggle")} />
+          <CountBadge count={unread} />
+        </Link>
+      )}
       <Link href="/account/wishlist" className={cn(iconLink, "hidden md:flex")} aria-label="Wishlist">
         <Heart className="size-5" />
         <CountBadge count={wishlist.length} />

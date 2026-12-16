@@ -13,6 +13,6 @@ export async function requireAdmin(): Promise<DbClient> {
 
 /** Page-level guard: redirects to login when there is no session. */
 export async function getAdminSession() {
-  if (!(await hasAdminSession())) redirect("/admin/login");
+  if (!(await hasAdminSession())) redirect("/login?next=/admin/dashboard");
   return { db: getDb(), user: ADMIN_USER, isAdmin: true };
 }

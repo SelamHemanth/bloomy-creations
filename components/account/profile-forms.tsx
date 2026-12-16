@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, MapPin, UserRound } from "lucide-react";
-import { changePassword, updateAddress, updateProfile } from "@/lib/actions/account";
+import { KeyRound, UserRound } from "lucide-react";
+import { changePassword, updateProfile } from "@/lib/actions/account";
 import { useSession } from "@/components/account/session-provider";
-import { AddressFields, emptyAddress } from "@/components/account/address-fields";
 import { FormField, PasswordInput, SubmitButton, inputClass } from "@/components/account/auth-forms";
-import type { Address, Customer } from "@/lib/types";
+import type { Customer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function Card({ icon: Icon, title, children }: { icon: typeof UserRound; title: string; children: React.ReactNode }) {
@@ -73,34 +72,6 @@ export function ProfileForm({ customer }: { customer: Customer }) {
         {error && !error.field && <p className="text-sm text-destructive sm:col-span-2">{error.message}</p>}
         <div className="sm:col-span-2 sm:max-w-48">
           <SubmitButton loading={loading}>Save profile</SubmitButton>
-        </div>
-      </form>
-    </Card>
-  );
-}
-
-export function AddressForm({ address, customer }: { address: Address | null; customer: Pick<Customer, "name" | "phone"> }) {
-  const [value, setValue] = useState<Address>(address ?? { ...emptyAddress, name: customer.name, phone: customer.phone });
-  const [error, setError] = useState<{ field?: string; message: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const res = await updateAddress(value);
-    setLoading(false);
-    if (!res.ok) setError({ field: res.field, message: res.error });
-    else toast.success("Address saved");
-  }
-
-  return (
-    <Card icon={MapPin} title="Saved delivery address">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <AddressFields value={value} onChange={setValue} invalidField={error?.field} />
-        {error && <p className="text-sm text-destructive">{error.message}</p>}
-        <div className="sm:max-w-48">
-          <SubmitButton loading={loading}>Save address</SubmitButton>
         </div>
       </form>
     </Card>

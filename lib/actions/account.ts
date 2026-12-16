@@ -7,7 +7,10 @@ import { insertRow, updateRow } from "@/lib/db/client";
 import { getSettings } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 import { isMailConfigured, passwordResetEmail, sendMail } from "@/lib/mail";
-import type { Address } from "@/lib/types";
+import type { Address, SavedAddress } from "@/lib/types";
+import type { Row } from "@/lib/db/store";
+import { ADDRESS_KEYS, MAX_ADDRESSES, savedAddresses, stripId } from "@/lib/addresses";
+import { ADMIN_USERNAME, checkAdminPassword, startAdminSession } from "@/lib/auth/admin-session";
 import {
   clearFailures,
   endCustomerSession,
@@ -15,6 +18,7 @@ import {
   hashPassword,
   isLockedOut,
   isValidEmail,
+  isReservedUsername,
   isValidUsername,
   normalizeEmail,
   normalizePhone,
@@ -25,11 +29,12 @@ import {
   verifyPassword,
 } from "@/lib/auth/customer";
 
-export type FormResult = { ok: true } | { ok: false; error: string; field?: string };
+export type FormResult = { ok: true; redirect?: string } | { ok: false; error: string; field?: string };
 
 const fail = (error: string, field?: string): FormResult => ({ ok: false, error, field });
 
 const USERNAME_HINT = "3-20 characters: letters, numbers, _ or .";
+const RESERVED_HINT = "Usernames can't contain the word \"admin\"";
 
 function validateProfile(input: { name: string; username: string; email: string; phone: string }) {
   const name = input.name.trim().slice(0, 80);
@@ -37,6 +42,7 @@ function validateProfile(input: { name: string; username: string; email: string;
   const email = normalizeEmail(input.email);
   const phone = normalizePhone(input.phone);
   if (name.length < 2) return { error: fail("Enter your full name", "name") };
+  if (isReservedUsername(username)) return { error: fail(RESERVED_HINT, "username") };
   if (!isValidUsername(username)) return { error: fail(`Username: ${USERNAME_HINT}`, "username") };
   if (!isValidEmail(email)) return { error: fail("Enter a valid email address", "email") };
   if (!phone) return { error: fail("Enter a valid 10-digit mobile number", "phone") };
@@ -57,6 +63,7 @@ function takenField(
 
 export async function checkUsername(username: string): Promise<{ available: boolean; message: string }> {
   const value = normalizeUsername(username);
+  if (isReservedUsername(value)) return { available: false, message: RESERVED_HINT };
   if (!isValidUsername(value)) return { available: false, message: USERNAME_HINT };
   const db = await getStore().read();
   const taken = db.customers.some((c) => c.username === value);
@@ -90,6 +97,18 @@ export async function login(identifier: string, password: string): Promise<FormR
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const key = `${ip}:${identifier.trim().toLowerCase()}`;
   if (isLockedOut(key)) return fail("Too many attempts. Please wait 15 minutes or reset your password.");
+
+  if (normalizeUsername(identifier) === ADMIN_USERNAME) {
+    if (!checkAdminPassword(password)) {
+      recordFailure(key);
+      await new Promise((r) => setTimeout(r, 600));
+      return fail("Wrong username / email / mobile or password");
+    }
+    clearFailures(key);
+    await startAdminSession();
+    return { ok: true, redirect: "/admin/dashboard" };
+  }
+
   const db = await getStore().read();
   const row = findByIdentifier(db, identifier);
   if (!row || !(await verifyPassword(password, String(row.password_hash)))) {
@@ -169,22 +188,60 @@ export async function updateProfile(input: { name: string; username: string; ema
   }, "Profile updated");
 }
 
-export async function updateAddress(address: Address): Promise<FormResult> {
+function writeAddresses(row: Row, list: SavedAddress[]) {
+  row.addresses = list.slice(0, MAX_ADDRESSES);
+  row.address = list.length ? stripId(list[0]) : null;
+}
+
+function rowAddresses(row: Row) {
+  return savedAddresses({ address: row.address as Address | null, addresses: row.addresses as SavedAddress[] | undefined });
+}
+
+export async function saveAddress(address: Address & { id?: string }, makeDefault: boolean): Promise<FormResult & { id?: string }> {
   const customer = await requireCustomer();
-  const clean = Object.fromEntries(
-    (["name", "phone", "line1", "line2", "landmark", "city", "state", "pincode"] as const).map((k) => [
-      k,
-      String(address[k] ?? "").trim().slice(0, 120),
-    ]),
-  ) as Address;
-  if (clean.pincode && !/^\d{6}$/.test(clean.pincode)) return fail("Pincode must be 6 digits", "pincode");
-  if (clean.phone && !normalizePhone(clean.phone)) return fail("Enter a valid 10-digit mobile number", "phone");
+  const clean = Object.fromEntries(ADDRESS_KEYS.map((k) => [k, String(address[k] ?? "").trim().slice(0, 120)])) as Address;
+  if (clean.name.length < 2) return fail("Enter the receiver's name", "name");
+  if (!normalizePhone(clean.phone)) return fail("Enter a valid 10-digit mobile number", "phone");
+  if (clean.line1.length < 3) return fail("Enter the house / street address", "line1");
+  if (!clean.city) return fail("Enter the city", "city");
+  if (!clean.state) return fail("Choose the state", "state");
+  if (!/^\d{6}$/.test(clean.pincode)) return fail("Pincode must be 6 digits", "pincode");
   return getStore().mutate((db) => {
     const row = db.customers.find((c) => c.id === customer.id);
     if (!row) return fail("Account not found");
-    updateRow(db, "customers", row, { address: clean });
+    const list = rowAddresses(row);
+    const index = address.id ? list.findIndex((a) => a.id === address.id) : -1;
+    if (index < 0 && list.length >= MAX_ADDRESSES) return fail(`You can save up to ${MAX_ADDRESSES} addresses. Delete one first.`);
+    const saved: SavedAddress = { ...clean, id: index >= 0 ? list[index].id : randomBytes(6).toString("hex") };
+    const rest = list.filter((_, i) => i !== index);
+    if (makeDefault || !list.length) writeAddresses(row, [saved, ...rest]);
+    else if (index >= 0) writeAddresses(row, list.map((a, i) => (i === index ? saved : a)));
+    else writeAddresses(row, [...list, saved]);
+    return { ok: true as const, id: saved.id };
+  }, "Address saved");
+}
+
+export async function deleteAddress(id: string): Promise<FormResult> {
+  const customer = await requireCustomer();
+  return getStore().mutate((db) => {
+    const row = db.customers.find((c) => c.id === customer.id);
+    if (!row) return fail("Account not found");
+    writeAddresses(row, rowAddresses(row).filter((a) => a.id !== id));
     return { ok: true } as FormResult;
-  }, "Address updated");
+  }, "Address deleted");
+}
+
+export async function setDefaultAddress(id: string): Promise<FormResult> {
+  const customer = await requireCustomer();
+  return getStore().mutate((db) => {
+    const row = db.customers.find((c) => c.id === customer.id);
+    if (!row) return fail("Account not found");
+    const list = rowAddresses(row);
+    const pick = list.find((a) => a.id === id);
+    if (!pick) return fail("Address not found");
+    writeAddresses(row, [pick, ...list.filter((a) => a.id !== id)]);
+    return { ok: true } as FormResult;
+  }, "Default address changed");
 }
 
 export async function changePassword(current: string, next: string): Promise<FormResult> {
@@ -204,4 +261,12 @@ export async function changePassword(current: string, next: string): Promise<For
   }, "Password changed");
   if (updated) await startCustomerSession(updated);
   return { ok: true };
+}
+
+export async function markNotificationsSeen() {
+  const customer = await requireCustomer();
+  await getStore().mutate((db) => {
+    const row = db.customers.find((c) => c.id === customer.id);
+    if (row) row.notifications_seen_at = new Date().toISOString();
+  }, "Notifications read");
 }

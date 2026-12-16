@@ -17,6 +17,7 @@
   --animate-rise: rise 0.5s var(--ease-smooth) both;
   --animate-shimmer: shimmer 1.4s linear infinite;
   --animate-pop: pop 0.35s var(--ease-smooth) both;
+  --animate-wiggle: wiggle 1s ease-in-out 2;
 
   @keyframes page-in {
     from { opacity: 0; transform: translateY(10px); }
@@ -33,6 +34,19 @@
   @keyframes grow {
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
+  }
+  @keyframes festive-fall {
+    0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translate3d(var(--drift, 20px), 105vh, 0) rotate(var(--spin, 200deg)); opacity: 0; }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(14deg); }
+    40% { transform: rotate(-12deg); }
+    60% { transform: rotate(8deg); }
+    80% { transform: rotate(-4deg); }
   }
   @keyframes pop {
     0% { transform: scale(0.9); opacity: 0; }
@@ -198,4 +212,21 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* Festive theme tint: only applies when a theme sets --festive-a / --festive-b. */
+.festive-header {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklch, var(--festive-a) 38%, transparent),
+    color-mix(in oklch, var(--festive-b) 38%, transparent)
+  );
+}
+.festive-particle {
+  position: absolute;
+  top: 0;
+  animation: festive-fall var(--dur, 8s) linear var(--delay, 0s) 1 both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-particle { display: none; }
 }

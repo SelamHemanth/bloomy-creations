@@ -6,21 +6,24 @@ export type SessionInfo = {
   customer: { name: string; username: string } | null;
   cartCount: number;
   wishlist: string[];
+  unread: number;
 };
 
 type SessionContextValue = SessionInfo & {
   loading: boolean;
   refresh: () => Promise<void>;
   setWishlist: (ids: string[]) => void;
+  clearUnread: () => void;
 };
 
-const empty: SessionInfo = { customer: null, cartCount: 0, wishlist: [] };
+const empty: SessionInfo = { customer: null, cartCount: 0, wishlist: [], unread: 0 };
 
 const SessionContext = createContext<SessionContextValue>({
   ...empty,
   loading: true,
   refresh: async () => undefined,
   setWishlist: () => undefined,
+  clearUnread: () => undefined,
 });
 
 /** Customer state for statically cached pages: loaded in the browser from /api/me. */
@@ -42,7 +45,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ ...info, loading, refresh, setWishlist: (wishlist: string[]) => setInfo((i) => ({ ...i, wishlist })) }),
+    () => ({
+      ...info,
+      loading,
+      refresh,
+      setWishlist: (wishlist: string[]) => setInfo((i) => ({ ...i, wishlist })),
+      clearUnread: () => setInfo((i) => ({ ...i, unread: 0 })),
+    }),
     [info, loading, refresh],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

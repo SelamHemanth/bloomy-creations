@@ -3,9 +3,16 @@
 import { revalidatePath } from "next/cache";
 import type { DbClient } from "@/lib/db/client";
 import { requireAdmin } from "@/lib/admin";
+import { getStore } from "@/lib/db/store";
+import { addNotification } from "@/lib/notifications";
+import type { NotificationKind } from "@/lib/types";
 import { slugify } from "@/lib/slug";
 import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/settings";
 import type { Banner, Category, CustomField, Page, Product, ProductImage, ProductOption } from "@/lib/types";
+
+async function broadcast(n: { kind: NotificationKind; title: string; body: string; link: string; image: string | null }) {
+  await getStore().mutate((tables) => addNotification(tables, { ...n, customer_id: null }), "Notification sent");
+}
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -122,6 +129,15 @@ export async function saveProduct(input: ProductInput) {
       : checkRow(await db.from("products").insert(row).select("id").single());
 
     await replaceProductChildren(db, id, input);
+    if (!input.id && row.is_visible) {
+      await broadcast({
+        kind: "product",
+        title: `New arrival: ${row.name}`,
+        body: `Just added to the store. Have a look before it sells out.`,
+        link: `/p/${row.slug}`,
+        image: input.images?.[0]?.url ?? null,
+      });
+    }
     return id as string;
   });
 }
@@ -253,7 +269,19 @@ export async function saveBanner(input: BannerInput) {
       throw new Error("End date must be after start date");
     }
     if (input.id) check(await db.from("banners").update(row).eq("id", input.id));
-    else check(await db.from("banners").insert(row));
+    else {
+      check(await db.from("banners").insert(row));
+      const live = row.is_active && (!row.end_date || new Date(row.end_date) > new Date());
+      if (live && row.placement !== "announcement" && row.title) {
+        await broadcast({
+          kind: "offer",
+          title: `New offer: ${row.title}`,
+          body: row.subtitle ?? "Check out our latest offer.",
+          link: row.link && row.link.startsWith("/") ? row.link : "/shop",
+          image: row.image_mobile ?? row.image_desktop,
+        });
+      }
+    }
   });
 }
 

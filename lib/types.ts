@@ -124,7 +124,9 @@ export type Customer = {
   username: string;
   email: string;
   phone: string;
+  /** Default address; always the first entry of `addresses`. */
   address: Address | null;
+  addresses?: SavedAddress[];
   created_at: string;
 };
 
@@ -219,3 +221,20 @@ export type Coupon = {
   is_public: boolean;
   created_at: string;
 };
+
+export type NotificationKind = "order" | "coupon" | "offer" | "product" | "cart" | "message";
+export const NOTIFICATION_KINDS: NotificationKind[] = ["message", "offer", "coupon", "product", "order", "cart"];
+
+export type AppNotification = {
+  id: string;
+  /** null = sent to every customer */
+  customer_id: string | null;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  link: string;
+  image: string | null;
+  created_at: string;
+};
+
+export type SavedAddress = Address & { id: string };

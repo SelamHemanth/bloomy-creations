@@ -10,6 +10,8 @@ import { Footer } from "@/components/store/footer";
 import { BottomNav } from "@/components/store/bottom-nav";
 import { PopupBanner } from "@/components/store/popup-banner";
 import { SessionProvider } from "@/components/account/session-provider";
+import { FestiveLayer } from "@/components/store/festive";
+import { activeFestiveTheme } from "@/lib/festive-themes";
 
 export default async function PublicLayout({
   children,
@@ -29,9 +31,12 @@ export default async function PublicLayout({
         <AnnouncementBar items={banners.announcement} />
         <Header settings={settings} categories={categories} />
         <div className="flex-1">{children}</div>
-        <Footer settings={settings} categories={categories} pages={pages} />
+        <div className="hidden md:block">
+          <Footer settings={settings} categories={categories} pages={pages} />
+        </div>
         <BottomNav />
         <PopupBanner banner={banners.popup[0]} />
+        <FestiveLayer activeId={activeFestiveTheme(settings)?.id ?? null} effects={settings.festive_effects} />
       </div>
     </SessionProvider>
   );

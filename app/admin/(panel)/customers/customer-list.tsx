@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, KeyRound, Search, Trash2, Users } from "lucide-react";
+import { Bell, Copy, KeyRound, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +49,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
       <PageHeader title="Customers" description={`${customers.length} registered account${customers.length === 1 ? "" : "s"}`} />
       <div className="mb-3 flex max-w-md items-center gap-2 rounded-lg border bg-background px-3">
         <Search className="size-4 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, username, email, phone" className="h-9 flex-1 bg-transparent text-sm outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, username, email, phone" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </div>
 
       {shown.length === 0 ? (
@@ -68,7 +68,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
                   <p className="font-semibold">
                     {c.name} <span className="font-normal text-muted-foreground">@{c.username}</span>
                   </p>
-                  <p className="truncate text-muted-foreground">
+                  <p className="break-all text-muted-foreground">
                     {c.email} · +91 {c.phone}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -78,7 +78,10 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
                     </Link>
                   </p>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
+                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/admin/notifications?to=${c.id}`} />}>
+                    <Bell className="size-4" /> Notify
+                  </Button>
                   <Button variant="outline" size="sm" disabled={pending} onClick={() => reset(c)}>
                     <KeyRound className="size-4" /> Reset password
                   </Button>

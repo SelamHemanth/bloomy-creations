@@ -36,7 +36,9 @@ export function normalizePhone(v: string) {
 }
 
 export const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-export const isValidUsername = (v: string) => /^[a-z0-9_][a-z0-9_.]{2,19}$/.test(v);
+/** Usernames containing "admin" are reserved so nobody can pose as the store. */
+export const isReservedUsername = (v: string) => v.includes("admin");
+export const isValidUsername = (v: string) => /^[a-z0-9_][a-z0-9_.]{2,19}$/.test(v) && !isReservedUsername(v);
 
 export function findByIdentifier(db: Tables, identifier: string): Row | undefined {
   const id = identifier.trim();
@@ -86,7 +88,7 @@ export async function requireCustomer(): Promise<Customer> {
 /** For pages: the signed-in customer, or a redirect to the login page. */
 export async function customerOrLogin(path: string): Promise<Customer> {
   const customer = await getCustomer();
-  if (!customer) redirect(`/login?next=${encodeURIComponent(path)}`);
+  if (!customer) redirect(`/login?expired=1&next=${encodeURIComponent(path)}`);
   return customer;
 }
 

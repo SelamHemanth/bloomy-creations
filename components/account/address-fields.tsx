@@ -56,11 +56,11 @@ export function AddressFields({
   );
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
       {field("name", "Receiver's name", { autoComplete: "name", required: true, maxLength: 80 })}
       {field("phone", "Mobile number", { autoComplete: "tel-national", inputMode: "numeric", required: true, maxLength: 14 })}
-      {field("line1", "House no., building, street", { autoComplete: "address-line1", required: true, maxLength: 120 }, "col-span-2")}
-      {field("line2", "Area, locality (optional)", { autoComplete: "address-line2", maxLength: 120 }, "col-span-2")}
+      {field("line1", "House no., building, street", { autoComplete: "address-line1", required: true, maxLength: 120 }, "min-[360px]:col-span-2")}
+      {field("line2", "Area, locality (optional)", { autoComplete: "address-line2", maxLength: 120 }, "min-[360px]:col-span-2")}
       {field("pincode", "Pincode", {
         autoComplete: "postal-code",
         inputMode: "numeric",

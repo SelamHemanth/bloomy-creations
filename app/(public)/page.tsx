@@ -7,6 +7,8 @@ import { CategoryStrip } from "@/components/store/category-strip";
 import { ProductRail } from "@/components/store/product-rail";
 import { InstagramIcon } from "@/components/icons";
 import { LogoMark } from "@/components/logo";
+import { FestiveGreeting } from "@/components/store/festive";
+import { activeFestiveTheme } from "@/lib/festive-themes";
 
 export const revalidate = 60;
 
@@ -27,6 +29,11 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 py-4 sm:px-4 sm:py-6">
+      <FestiveGreeting
+        activeId={activeFestiveTheme(settings)?.id ?? null}
+        greeting={settings.festive_greeting}
+        subline={settings.festive_subline}
+      />
       {banners.hero.length > 0 ? (
         <HeroCarousel banners={banners.hero} />
       ) : (

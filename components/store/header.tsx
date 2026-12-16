@@ -2,8 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Truck } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { InstagramIcon } from "@/components/icons";
-import { instagramDmUrl } from "@/lib/instagram";
 import type { StoreSettings } from "@/lib/settings";
 import type { Category } from "@/lib/types";
 import { HeaderShell } from "./header-shell";
@@ -31,22 +29,14 @@ export function Header({ settings, categories }: { settings: StoreSettings; cate
           <p className="flex items-center gap-1.5 text-sm font-bold">
             <Truck className="size-4 text-primary" /> Delivery all over India
           </p>
-          <p className="text-xs text-muted-foreground">Order easily on Instagram</p>
+          <p className="text-xs text-muted-foreground">Handmade with love</p>
         </div>
 
         <div className="hidden flex-1 md:block">{search}</div>
 
-        <a
-          href={instagramDmUrl(settings.instagram_username)}
-          target="_blank"
-          rel="noreferrer"
-          className="pressable ml-auto flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] p-2 text-sm font-semibold text-white shadow-sm transition hover:shadow-md md:ml-0 xl:px-3"
-          aria-label="Message us on Instagram"
-        >
-          <InstagramIcon className="size-[18px]" />
-          <span className="hidden xl:inline">DM us</span>
-        </a>
-        <HeaderActions />
+        <div className="ml-auto md:ml-0">
+          <HeaderActions />
+        </div>
       </div>
 
       <div className="px-4 pb-2.5 md:hidden">{search}</div>

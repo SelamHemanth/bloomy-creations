@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   ExternalLink,
@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  Bell,
+  Palette,
   Menu,
   Package,
   Settings,
@@ -20,7 +22,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { adminLogout } from "../login/login-actions";
+import { adminLogout } from "../auth-actions";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -30,7 +32,9 @@ const LINKS = [
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/coupons", label: "Coupons", icon: Tag },
   { href: "/admin/customers", label: "Customers", icon: Users },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/banners", label: "Banners & Ads", icon: Megaphone },
+  { href: "/admin/themes", label: "Festive themes", icon: Palette },
   { href: "/admin/pages", label: "Pages", icon: FileText },
   { href: "/admin/delivery", label: "Delivery", icon: Truck },
   { href: "/admin/settings", label: "Store settings", icon: Settings },
@@ -89,15 +93,13 @@ export function MobileAdminNav({ email }: { email: string }) {
 }
 
 export function SignOutButton() {
-  const router = useRouter();
   return (
     <Button
       variant="outline"
       className="w-full"
       onClick={async () => {
         await adminLogout();
-        router.replace("/admin/login");
-        router.refresh();
+        window.location.assign("/login");
       }}
     >
       <LogOut className="size-4" />

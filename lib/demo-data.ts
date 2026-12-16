@@ -131,20 +131,6 @@ export const DEMO_BANNERS: Banner[] = [
     is_active: true,
     sort_order: 1,
   },
-  {
-    id: "demo-announce",
-    title: "We deliver all over India  •  DM @bloomy_creations__ to order",
-    subtitle: null,
-    image_desktop: null,
-    image_mobile: null,
-    link: null,
-    button_text: null,
-    placement: "announcement",
-    start_date: null,
-    end_date: null,
-    is_active: true,
-    sort_order: 0,
-  },
 ];
 
 export const DEMO_PAGES: Page[] = [

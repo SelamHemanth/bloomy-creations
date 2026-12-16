@@ -6,6 +6,7 @@ import { buildCart, cartTotals, couponOffers } from "@/lib/cart";
 import { instagramDmUrl, whatsappUrl } from "@/lib/instagram";
 import { isUpiEnabled } from "@/lib/upi";
 import { CartView } from "@/components/account/cart-view";
+import { savedAddresses } from "@/lib/addresses";
 
 export const metadata: Metadata = { title: "Your cart", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function CartPage() {
     <CartView
       lines={lines}
       offers={offers}
-      savedAddress={customer.address}
+      savedAddresses={savedAddresses(customer)}
       customer={{ name: customer.name, phone: customer.phone }}
       settings={{
         currency: settings.currency_symbol,

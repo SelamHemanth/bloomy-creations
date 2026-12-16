@@ -126,8 +126,13 @@ export function LoginForm() {
       setLoading(false);
       return;
     }
+    if (res.redirect) {
+      router.replace(next.startsWith("/admin") ? next : res.redirect);
+      router.refresh();
+      return;
+    }
     await refresh();
-    router.replace(next);
+    router.replace(next.startsWith("/admin") ? "/account" : next);
     router.refresh();
   }
 

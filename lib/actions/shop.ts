@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { getStore, type Tables } from "@/lib/db/store";
 import { insertRow, deleteRows } from "@/lib/db/client";
 import { getCustomer } from "@/lib/auth/customer";
@@ -9,7 +10,10 @@ import { SITE_URL } from "@/lib/site";
 import { buildCart, cartTotals, cleanFields, isFreeDelivery, ordersOf, priceSelection, toCoupon } from "@/lib/cart";
 import { evaluateCoupon, normalizeCode } from "@/lib/coupons";
 import { buildPlacedOrderMessage } from "@/lib/orderMessage";
-import type { Address, ChosenOption, FilledField, Order, OrderItem } from "@/lib/types";
+import { ORDER_NOTICE, addNotification, orderNotification } from "@/lib/notifications";
+import { notificationEmail, trySendMail } from "@/lib/mail";
+import { MAX_ADDRESSES, sameAddress, savedAddresses, stripId } from "@/lib/addresses";
+import type { Address, ChosenOption, FilledField, Order, OrderItem, SavedAddress } from "@/lib/types";
 
 type Fail = { ok: false; error: string; login?: boolean; field?: string };
 const fail = (error: string, extra: Omit<Fail, "ok" | "error"> = {}): Fail => ({ ok: false, error, ...extra });
@@ -224,15 +228,35 @@ export async function placeOrder(input: {
     }) as unknown as Order;
 
     for (const item of items) insertRow(db, "order_clicks", { product_id: item.product_id, channel });
+    const placedNotice = orderNotification(order, "placed");
+    if (placedNotice) addNotification(db, placedNotice);
     deleteRows(db, "cart_items", db.cart_items.filter((c) => c.customer_id === customer.id));
-    if (input.saveAddress) {
-      const row = db.customers.find((c) => c.id === customer.id);
-      if (row) row.address = addr.address;
+    const row = db.customers.find((c) => c.id === customer.id);
+    if (row) {
+      const list = savedAddresses({ address: row.address as Address | null, addresses: row.addresses as SavedAddress[] | undefined });
+      const existing = list.find((a) => sameAddress(a, addr.address));
+      if (existing || input.saveAddress) {
+        const used: SavedAddress = existing ?? { ...addr.address, id: randomBytes(6).toString("hex") };
+        const next = [used, ...list.filter((a) => a.id !== used.id)].slice(0, MAX_ADDRESSES);
+        row.addresses = next;
+        row.address = stripId(next[0]);
+      }
     }
     return { ok: true, order };
   }, "New order");
 
   if (!result.ok) return result;
+  const notice = ORDER_NOTICE.placed;
+  await trySendMail({
+    to: customer.email,
+    ...notificationEmail({
+      storeName: settings.store_name,
+      name: customer.name,
+      title: notice.title(result.order.number),
+      body: notice.body,
+      link: `${SITE_URL}/account/orders/${result.order.id}`,
+    }),
+  });
   const message = buildPlacedOrderMessage(result.order, {
     storeName: settings.store_name,
     currency: settings.currency_symbol,

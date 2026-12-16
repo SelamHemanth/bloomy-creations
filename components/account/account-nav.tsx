@@ -1,31 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Heart, LayoutDashboard, LogOut, Package, Tag, UserRound } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Bell, Heart, LayoutDashboard, LogOut, MapPin, Package, Tag, UserRound } from "lucide-react";
 import { logout } from "@/lib/actions/account";
-import { useSession } from "@/components/account/session-provider";
 import { cn } from "@/lib/utils";
 
 export const ACCOUNT_LINKS = [
   { href: "/account", label: "Overview", icon: LayoutDashboard },
   { href: "/account/orders", label: "My orders", icon: Package },
   { href: "/account/wishlist", label: "Wishlist", icon: Heart },
+  { href: "/account/notifications", label: "Notifications", icon: Bell },
   { href: "/account/coupons", label: "Coupons", icon: Tag },
-  { href: "/account/profile", label: "Profile & address", icon: UserRound },
+  { href: "/account/addresses", label: "Saved addresses", icon: MapPin },
+  { href: "/account/profile", label: "Profile & password", icon: UserRound },
 ];
 
 export function LogoutButton({ className }: { className?: string }) {
-  const router = useRouter();
-  const { refresh } = useSession();
   return (
     <button
       type="button"
       onClick={async () => {
         await logout();
-        await refresh();
-        router.replace("/");
-        router.refresh();
+        window.location.assign("/");
       }}
       className={cn("pressable flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-destructive", className)}
     >

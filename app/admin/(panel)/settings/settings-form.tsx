@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Copy, ExternalLink, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Field, Section, ToggleRow, selectClass } from "@/components/admin/form"
 import { ImageUpload } from "@/components/admin/image-upload";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { LogoMark } from "@/components/logo";
+import { findFestiveTheme } from "@/lib/festive-themes";
 import { buildOrderMessage } from "@/lib/orderMessage";
 import { cleanInstagramUsername } from "@/lib/instagram";
 import { SITE_URL } from "@/lib/site";
@@ -158,6 +160,16 @@ export function StoreSettingsForm({ initial }: { initial: StoreSettings }) {
             </Section>
 
             <Section title="Colours & fonts">
+              {findFestiveTheme(initial.festive_theme) && (
+                <p className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
+                  The {findFestiveTheme(initial.festive_theme)?.name} festive theme is applied, so the store shows its colours for now. These colours
+                  come back when you remove it under{" "}
+                  <Link href="/admin/themes" className="font-semibold underline">
+                    Festive themes
+                  </Link>
+                  .
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {PRESETS.map((p) => (
                   <button
@@ -196,19 +208,19 @@ export function StoreSettingsForm({ initial }: { initial: StoreSettings }) {
                 </Field>
               </div>
               <div
-                className="flex items-center gap-3 rounded-xl border p-3"
+                className="flex items-center gap-2 rounded-xl border p-3 sm:gap-3"
                 style={{ "--primary": values.primary_color, "--brand-accent": values.accent_color } as React.CSSProperties}
               >
                 <LogoMark className="size-10" />
-                <div className="flex-1">
-                  <p className="text-lg font-bold" style={{ color: values.primary_color, fontFamily: `var(--font-${values.heading_font})` }}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg leading-tight font-bold break-words" style={{ color: values.primary_color, fontFamily: `var(--font-${values.heading_font})` }}>
                     {values.store_name}
                   </p>
                   <p className="text-xs text-muted-foreground" style={{ fontFamily: `var(--font-${values.body_font})` }}>
                     {values.tagline}
                   </p>
                 </div>
-                <span className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: values.primary_color }}>
+                <span className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: values.primary_color }}>
                   ORDER
                 </span>
               </div>

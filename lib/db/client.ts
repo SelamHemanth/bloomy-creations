@@ -24,6 +24,7 @@ const ONE_TO_MANY = [
   { parent: "customers", child: "cart_items", fk: "customer_id" },
   { parent: "customers", child: "wishlist", fk: "customer_id" },
   { parent: "customers", child: "password_resets", fk: "customer_id" },
+  { parent: "customers", child: "notifications", fk: "customer_id" },
 ];
 
 const MANY_TO_ONE = [{ table: "products", target: "categories", fk: "category_id" }];

@@ -28,3 +28,25 @@ export function passwordResetEmail({ storeName, name, link }: { storeName: strin
 </div>`;
   return { subject: `Reset your ${storeName} password`, text, html };
 }
+
+export function notificationEmail({ storeName, name, title, body, link }: { storeName: string; name: string; title: string; body: string; link: string }) {
+  const text = `Hi ${name},\n\n${title}\n${body}\n\n${link}\n\n${storeName}`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#222">
+<h2 style="color:#d6457a;margin:0 0 16px">${escapeHtml(storeName)}</h2>
+<p>Hi ${escapeHtml(name)},</p>
+<p style="font-size:17px;font-weight:bold;margin:16px 0 4px">${escapeHtml(title)}</p>
+<p>${escapeHtml(body)}</p>
+<p style="margin:24px 0"><a href="${escapeHtml(link)}" style="background:#d6457a;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">View details</a></p>
+</div>`;
+  return { subject: `${title} · ${storeName}`, text, html };
+}
+
+/** Fire-and-forget email; never blocks or fails the action that triggered it. */
+export async function trySendMail(message: { to: string; subject: string; text: string; html: string }) {
+  if (!isMailConfigured() || !message.to) return;
+  try {
+    await sendMail(message);
+  } catch (e) {
+    console.error("Email failed", e);
+  }
+}

@@ -6,8 +6,13 @@ import { requireAdmin } from "@/lib/admin";
 import { getStore } from "@/lib/db/store";
 import { deleteRows, insertRow, updateRow } from "@/lib/db/client";
 import { hashPassword } from "@/lib/auth/customer";
-import { normalizeCode } from "@/lib/coupons";
-import { ORDER_STATUSES, type OrderStatus, type TrackingEvent } from "@/lib/types";
+import { couponConditions, couponLabel, normalizeCode } from "@/lib/coupons";
+import { toCoupon } from "@/lib/cart";
+import { getSettings } from "@/lib/data";
+import { SITE_URL } from "@/lib/site";
+import { notificationEmail, trySendMail } from "@/lib/mail";
+import { addNotification, orderNotification } from "@/lib/notifications";
+import { NOTIFICATION_KINDS, ORDER_STATUSES, type NotificationKind, type Order, type OrderStatus, type TrackingEvent } from "@/lib/types";
 import type { ActionResult } from "./actions";
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
@@ -42,11 +47,12 @@ export async function updateOrder(id: string, input: OrderUpdate) {
     const charge = input.delivery_charge == null || Number.isNaN(Number(input.delivery_charge)) ? null : Math.max(0, Math.round(Number(input.delivery_charge)));
     const note = text(input.note, 500);
 
-    await getStore().mutate((db) => {
+    const notice = await getStore().mutate((db) => {
       const row = db.orders.find((o) => o.id === id);
       if (!row) throw new Error("Order not found");
       const events = [...((row.events as TrackingEvent[]) ?? [])];
-      if (row.status !== input.status || note) events.push({ status: input.status, note, at: new Date().toISOString() });
+      const statusChanged = row.status !== input.status;
+      if (statusChanged || note) events.push({ status: input.status, note, at: new Date().toISOString() });
       const subtotal = Number(row.subtotal) || 0;
       const discount = Number(row.discount) || 0;
       updateRow(db, "orders", row, {
@@ -60,7 +66,22 @@ export async function updateOrder(id: string, input: OrderUpdate) {
         admin_note: text(input.admin_note, 2000),
         events,
       });
+      const order = row as unknown as Order;
+      let n = statusChanged ? orderNotification(order, input.status, note) : null;
+      if (!statusChanged && note && order.customer_id) {
+        n = { customer_id: order.customer_id, kind: "order", title: `Update on order #${order.number}`, body: note, link: `/account/orders/${order.id}`, image: order.items[0]?.image ?? null };
+      }
+      if (n) addNotification(db, n);
+      const customer = db.customers.find((c) => c.id === order.customer_id);
+      return n && customer ? { n, email: String(customer.email), name: String(customer.name) } : null;
     }, `Order #${id.slice(0, 8)} updated`);
+    if (notice) {
+      const settings = await getSettings();
+      await trySendMail({
+        to: notice.email,
+        ...notificationEmail({ storeName: settings.store_name, name: notice.name, title: notice.n.title, body: notice.n.body, link: `${SITE_URL}${notice.n.link}` }),
+      });
+    }
   });
 }
 
@@ -119,6 +140,17 @@ export async function saveCoupon(input: CouponInput) {
       } catch {
         throw new Error(`A coupon with code ${code} already exists`);
       }
+      if (!existing && row.is_active && row.is_public && (!row.ends_at || new Date(row.ends_at) > new Date())) {
+        const currency = String(db.settings.find((s) => s.key === "currency_symbol")?.value ?? "₹");
+        const coupon = toCoupon(row);
+        addNotification(db, {
+          customer_id: null,
+          kind: "coupon",
+          title: `New coupon: ${code} for ${couponLabel(coupon, currency)}`,
+          body: row.description || couponConditions(coupon, currency).join(" · ") || "Apply it in your cart.",
+          link: "/account/coupons",
+        });
+      }
     }, `Coupon ${code} saved`);
   });
 }
@@ -156,5 +188,50 @@ export async function resetCustomerPassword(id: string) {
 export async function deleteCustomer(id: string) {
   return run(async () => {
     await getStore().mutate((db) => deleteRows(db, "customers", db.customers.filter((c) => c.id === id)), "Customer deleted");
+  });
+}
+
+export type NotificationInput = {
+  /** null sends to every customer */
+  customer_id: string | null;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  link: string;
+  image: string;
+  email: boolean;
+};
+
+export async function sendNotification(input: NotificationInput) {
+  return run(async () => {
+    const title = text(input.title, 120);
+    const body = text(input.body, 600);
+    const link = text(input.link, 300) || "/";
+    const image = text(input.image, 500);
+    if (title.length < 3) throw new Error("Write a title");
+    if (!NOTIFICATION_KINDS.includes(input.kind)) throw new Error("Unknown type");
+    if (!link.startsWith("/") || link.startsWith("//")) throw new Error("Link must be a page on this site, starting with /");
+    if (image && !/^(https:\/\/|\/)/.test(image)) throw new Error("Image must be an https:// link or an uploaded image");
+    const recipient = await getStore().mutate((db) => {
+      const customer = input.customer_id ? db.customers.find((c) => c.id === input.customer_id) : null;
+      if (input.customer_id && !customer) throw new Error("Customer not found");
+      addNotification(db, { customer_id: input.customer_id, kind: input.kind, title, body, link, image: image || null });
+      return customer ? { email: String(customer.email), name: String(customer.name) } : null;
+    }, input.customer_id ? "Notification sent to customer" : "Notification sent to all customers");
+    if (input.email && recipient) {
+      const settings = await getSettings();
+      await trySendMail({
+        to: recipient.email,
+        ...notificationEmail({ storeName: settings.store_name, name: recipient.name, title, body, link: `${SITE_URL}${link}` }),
+      });
+    }
+  });
+}
+
+export async function deleteNotification(id: string) {
+  return run(async () => {
+    await getStore().mutate((db) => {
+      deleteRows(db, "notifications", db.notifications.filter((n) => n.id === id));
+    }, "Notification deleted");
   });
 }

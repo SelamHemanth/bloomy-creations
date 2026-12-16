@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, FONT_OPTIONS, type FontKey, type StoreSettings } from "@/lib/settings";
+import { activeFestiveTheme, type FestiveTheme } from "@/lib/festive-themes";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -15,15 +16,38 @@ function readableTextOn(hex: string) {
   return luminance > 0.45 ? "#1a1a1a" : "#ffffff";
 }
 
+/** Colour variables for a festive theme; also applied client-side for previews. */
+export function festiveVarMap(theme: FestiveTheme): Record<string, string> {
+  return {
+    "--primary": theme.primary,
+    "--primary-foreground": readableTextOn(theme.primary),
+    "--ring": theme.primary,
+    "--secondary": `color-mix(in oklch, ${theme.primary} 10%, white)`,
+    "--secondary-foreground": `color-mix(in oklch, ${theme.primary} 70%, black)`,
+    "--accent": `color-mix(in oklch, ${theme.primary} 8%, white)`,
+    "--accent-foreground": `color-mix(in oklch, ${theme.primary} 70%, black)`,
+    "--brand-accent": theme.accent,
+    "--brand-accent-foreground": readableTextOn(theme.accent),
+    "--festive-a": theme.tints[0],
+    "--festive-b": theme.tints[1],
+  };
+}
+
+function festiveVars(theme: FestiveTheme) {
+  const { ["--festive-a"]: a, ["--festive-b"]: b } = festiveVarMap(theme);
+  return `\n--festive-a:${a};\n--festive-b:${b};`;
+}
+
 function fontVar(key: FontKey) {
   return key in FONT_OPTIONS ? `var(--font-${key})` : `var(--font-${DEFAULT_SETTINGS.body_font})`;
 }
 
 /** CSS variables derived from store settings; values are validated so they are safe to inline. */
 export function buildThemeCss(settings: StoreSettings) {
-  const primary = safeHex(settings.primary_color, DEFAULT_SETTINGS.primary_color);
-  const accent = safeHex(settings.accent_color, DEFAULT_SETTINGS.accent_color);
-  return `:root{
+  const festive = activeFestiveTheme(settings);
+  const primary = festive?.primary ?? safeHex(settings.primary_color, DEFAULT_SETTINGS.primary_color);
+  const accent = festive?.accent ?? safeHex(settings.accent_color, DEFAULT_SETTINGS.accent_color);
+  return `:root{${festive ? festiveVars(festive) : ""}
 --primary:${primary};
 --primary-foreground:${readableTextOn(primary)};
 --ring:${primary};

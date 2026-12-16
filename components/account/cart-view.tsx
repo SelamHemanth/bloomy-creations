@@ -30,7 +30,9 @@ import { AddressFields, emptyAddress } from "@/components/account/address-fields
 import { inputClass } from "@/components/account/auth-forms";
 import { formatPrice } from "@/lib/settings";
 import { copyText } from "@/lib/clipboard";
-import type { Address } from "@/lib/types";
+import type { Address, SavedAddress } from "@/lib/types";
+import { stripId } from "@/lib/addresses";
+import { AddressSummary } from "@/components/account/address-book";
 import type { CartLine, CouponOffer } from "@/lib/cart";
 import { cn } from "@/lib/utils";
 
@@ -50,13 +52,13 @@ type Placed = { orderId: string; number: number; message: string; copied: boolea
 export function CartView({
   lines: initialLines,
   offers,
-  savedAddress,
+  savedAddresses,
   customer,
   settings,
 }: {
   lines: CartLine[];
   offers: CouponOffer[];
-  savedAddress: Address | null;
+  savedAddresses: SavedAddress[];
   customer: { name: string; phone: string };
   settings: CartSettings;
 }) {
@@ -70,8 +72,10 @@ export function CartView({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const [showOffers, setShowOffers] = useState(false);
-  const [address, setAddress] = useState<Address>(savedAddress ?? { ...emptyAddress, name: customer.name, phone: customer.phone });
-  const [editingAddress, setEditingAddress] = useState(!savedAddress);
+  const blankAddress = { ...emptyAddress, name: customer.name, phone: customer.phone };
+  const [address, setAddress] = useState<Address>(savedAddresses[0] ? stripId(savedAddresses[0]) : blankAddress);
+  const [pickedId, setPickedId] = useState<string | null>(savedAddresses[0]?.id ?? null);
+  const [editingAddress, setEditingAddress] = useState(!savedAddresses.length);
   const [saveAddress, setSaveAddress] = useState(true);
   const [addressError, setAddressError] = useState<{ field: string | null; message: string } | null>(null);
   const [speed, setSpeed] = useState<"normal" | "urgent">("normal");
@@ -399,9 +403,19 @@ export function CartView({
               <h2 className="flex items-center gap-2 font-bold">
                 <MapPin className="size-5 text-primary" /> Delivery address
               </h2>
-              {!editingAddress && (
-                <button type="button" onClick={() => setEditingAddress(true)} className="text-sm font-semibold text-primary hover:underline">
-                  Change
+              {editingAddress && savedAddresses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pick = savedAddresses.find((a) => a.id === pickedId) ?? savedAddresses[0];
+                    setPickedId(pick.id);
+                    setAddress(stripId(pick));
+                    setAddressError(null);
+                    setEditingAddress(false);
+                  }}
+                  className="shrink-0 text-sm font-semibold text-primary hover:underline"
+                >
+                  Use saved address
                 </button>
               )}
             </div>
@@ -422,15 +436,48 @@ export function CartView({
                 </label>
               </div>
             ) : (
-              <div className="mt-2 text-sm">
-                <p className="font-semibold">
-                  {address.name} <span className="font-normal text-muted-foreground">· {address.phone}</span>
-                </p>
-                <p className="text-muted-foreground">
-                  {[address.line1, address.line2, address.landmark && `Near ${address.landmark}`, address.city, address.state, address.pincode]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
+              <div className="mt-3 space-y-2" role="radiogroup" aria-label="Saved addresses">
+                {savedAddresses.map((a, i) => (
+                  <label
+                    key={a.id}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition",
+                      pickedId === a.id ? "border-primary bg-secondary/40" : "hover:bg-muted/50",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="saved-address"
+                      checked={pickedId === a.id}
+                      onChange={() => {
+                        setPickedId(a.id);
+                        setAddress(stripId(a));
+                      }}
+                      className="mt-1 size-4 shrink-0 accent-[var(--primary)]"
+                    />
+                    <span className="min-w-0 flex-1">
+                      {i === 0 && <span className="mb-0.5 block text-xs font-semibold text-primary">Default</span>}
+                      <AddressSummary address={a} />
+                    </span>
+                  </label>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddress(blankAddress);
+                      setPickedId(null);
+                      setSaveAddress(true);
+                      setEditingAddress(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    <Plus className="size-4" /> Add a new address
+                  </button>
+                  <Link href="/account/addresses" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+                    Manage addresses
+                  </Link>
+                </div>
               </div>
             )}
 

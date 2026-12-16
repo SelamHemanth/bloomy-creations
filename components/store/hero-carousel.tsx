@@ -12,7 +12,8 @@ function Slide({ banner, priority }: { banner: Banner; priority: boolean }) {
   const desktop = banner.image_desktop || banner.image_mobile;
   const mobile = banner.image_mobile || banner.image_desktop;
   const content = (
-    <div className="relative aspect-[16/9] overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),black_25%)] sm:aspect-[3/1]">
+    <div className="relative grid grid-cols-1 overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),black_25%)]">
+      <div aria-hidden className="aspect-[16/9] [grid-area:1/1] sm:aspect-[3/1]" />
       {desktop && (
         <picture>
           {mobile && <source media="(max-width: 767px)" srcSet={mobile} />}
@@ -28,12 +29,12 @@ function Slide({ banner, priority }: { banner: Banner; priority: boolean }) {
       {(banner.title || banner.subtitle || banner.button_text) && (
         <div
           className={cn(
-            "absolute inset-0 flex flex-col justify-center gap-1.5 p-5 text-white sm:gap-3 sm:p-10",
+            "relative flex flex-col justify-center gap-1.5 p-4 text-white [grid-area:1/1] min-[360px]:p-5 sm:gap-3 sm:p-10",
             desktop && "bg-gradient-to-r from-black/55 via-black/20 to-transparent",
           )}
         >
           {banner.title && (
-            <h2 className="max-w-[16ch] text-2xl leading-tight font-bold drop-shadow sm:text-4xl lg:text-5xl">{banner.title}</h2>
+            <h2 className="max-w-[16ch] text-xl leading-tight font-bold drop-shadow min-[360px]:text-2xl sm:text-4xl lg:text-5xl">{banner.title}</h2>
           )}
           {banner.subtitle && <p className="max-w-[40ch] text-sm opacity-90 drop-shadow sm:text-lg">{banner.subtitle}</p>}
           {banner.button_text && banner.link && (

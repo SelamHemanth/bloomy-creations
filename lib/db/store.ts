@@ -25,6 +25,7 @@ export const TABLES = [
   "wishlist",
   "orders",
   "coupons",
+  "notifications",
 ] as const;
 
 export type TableName = (typeof TABLES)[number];
