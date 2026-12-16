@@ -38,6 +38,9 @@ export type StoreSettings = {
   location_required: boolean;
   free_delivery_enabled: boolean;
   free_delivery_above: number;
+  upi_id: string;
+  upi_name: string;
+  upi_qr_image: string;
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -63,6 +66,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   location_required: false,
   free_delivery_enabled: false,
   free_delivery_above: 0,
+  upi_id: "",
+  upi_name: "",
+  upi_qr_image: "",
 };
 
 export function mergeSettings(rows: { key: string; value: unknown }[] | null | undefined): StoreSettings {

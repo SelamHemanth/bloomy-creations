@@ -1,6 +1,8 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { Copy, ExternalLink, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,6 +12,8 @@ import { SettingsForm } from "@/components/admin/settings-form";
 import { LogoMark } from "@/components/logo";
 import { buildOrderMessage } from "@/lib/orderMessage";
 import { cleanInstagramUsername } from "@/lib/instagram";
+import { SITE_URL } from "@/lib/supabase/env";
+import { cleanUpiId, isUpiEnabled, isValidUpiId, parseAmount } from "@/lib/upi";
 import { DEFAULT_MESSAGE_TEMPLATE, FONT_OPTIONS, type FontKey, type StoreSettings } from "@/lib/settings";
 
 const KEYS: (keyof StoreSettings)[] = [
@@ -29,6 +33,9 @@ const KEYS: (keyof StoreSettings)[] = [
   "facebook_url",
   "youtube_url",
   "seo_description",
+  "upi_id",
+  "upi_name",
+  "upi_qr_image",
 ];
 
 const PRESETS = [
@@ -54,6 +61,49 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
         <Input value={value} onChange={(e) => onChange(e.target.value)} className="w-28 font-mono" maxLength={7} />
       </div>
     </Field>
+  );
+}
+
+function PaymentLinkHelper() {
+  const [amount, setAmount] = useState("");
+  const value = parseAmount(amount);
+  const link = `${SITE_URL}/pay${value ? `?amount=${value}` : ""}`;
+  return (
+    <div className="rounded-xl bg-muted/60 p-3">
+      <p className="text-sm font-medium">Payment link for a customer</p>
+      <p className="text-xs text-muted-foreground">
+        After you confirm the total on Instagram, enter it here and send the link. The amount is filled in for them.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Input
+          inputMode="decimal"
+          placeholder="Total, e.g. 1249"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+          className="w-36 bg-background"
+          aria-label="Amount for payment link"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="bg-background"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              toast.success("Payment link copied");
+            } catch {
+              toast.error("Couldn't copy");
+            }
+          }}
+        >
+          <Copy className="size-3.5" /> Copy link
+        </Button>
+        <Button type="button" variant="ghost" nativeButton={false} render={<a href={link} target="_blank" rel="noreferrer" />}>
+          <ExternalLink className="size-3.5" />
+        </Button>
+      </div>
+      <p className="mt-2 truncate font-mono text-xs text-muted-foreground">{link}</p>
+    </div>
   );
 }
 
@@ -211,6 +261,50 @@ export function StoreSettingsForm({ initial }: { initial: StoreSettings }) {
               <div>
                 <p className="mb-1 text-xs font-semibold text-muted-foreground">Preview</p>
                 <pre className="rounded-xl bg-muted p-3 font-sans text-xs whitespace-pre-wrap">{preview}</pre>
+              </div>
+            </Section>
+
+            <Section
+              title="UPI payments"
+              description="Free: customers pay straight to your bank account with any UPI app. Shown on the Pay via UPI page."
+              className="lg:col-span-2"
+            >
+              <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+                <div className="space-y-3">
+                  <Field
+                    label="UPI ID"
+                    htmlFor="s-upi"
+                    hint={
+                      values.upi_id && !isValidUpiId(values.upi_id)
+                        ? "This doesn't look like a UPI ID, e.g. bloomy@okaxis"
+                        : "Find it in GPay, PhonePe or Paytm under your profile, e.g. bloomy@okaxis"
+                    }
+                  >
+                    <Input
+                      id="s-upi"
+                      value={values.upi_id}
+                      onChange={(e) => set("upi_id", cleanUpiId(e.target.value))}
+                      placeholder="yourname@okaxis"
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field label="Name shown to customers" htmlFor="s-upi-name" hint="Should match your bank account name so customers trust it.">
+                    <Input id="s-upi-name" value={values.upi_name} onChange={(e) => set("upi_name", e.target.value)} placeholder={values.store_name} />
+                  </Field>
+                  {isUpiEnabled(values) ? <PaymentLinkHelper /> : null}
+                </div>
+                <div className="w-36 space-y-1">
+                  <ImageUpload
+                    value={values.upi_qr_image}
+                    onChange={(url) => set("upi_qr_image", url)}
+                    folder="branding"
+                    label="Your QR (optional)"
+                    maxSize={800}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Optional. Upload the QR from your UPI or business app. If empty, a QR is made from your UPI ID.
+                  </p>
+                </div>
               </div>
             </Section>
 

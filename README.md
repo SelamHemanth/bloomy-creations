@@ -85,6 +85,14 @@ Photos are resized and compressed in the browser before upload, so you can uploa
 2. Taps **Order on Instagram**. The order message is copied and your Instagram chat opens (`ig.me/m/bloomy_creations__`).
 3. Customer pastes and sends. You reply with the delivery charge and payment details.
 
+### Getting paid (free UPI)
+
+In **Store settings -> UPI payments** enter your UPI ID (and optionally upload your own QR). The site then shows a
+**Pay via UPI** page at `/pay` with a QR code, copy-able UPI ID and an "open UPI app" button. There are no fees: money goes
+straight to your bank. After confirming a customer's total on Instagram, use **Payment link for a customer** in the
+same section to copy a link like `/pay?amount=1249` and send it in the chat. Check your UPI app or bank SMS for
+the payment (and ask for the screenshot) before dispatching.
+
 Edit the message in **Store settings -> Order message**. Placeholders:
 `{store} {product} {sku} {price} {quantity} {total} {options} {custom_fields} {delivery} {link}`
 

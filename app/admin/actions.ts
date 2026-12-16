@@ -274,7 +274,7 @@ export async function toggleBanner(id: string, isActive: boolean) {
 // ---------------------------------------------------------------------------
 export type PageInput = Omit<Page, "id"> & { id?: string };
 
-const RESERVED_SLUGS = ["admin", "shop", "category", "p", "api", "search", "categories"];
+const RESERVED_SLUGS = ["admin", "shop", "category", "p", "api", "search", "categories", "pay", "media"];
 
 export async function savePage(input: PageInput) {
   return run(async (supabase) => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isUpiEnabled } from "@/lib/upi";
 import { Logo } from "@/components/logo";
 import { FacebookIcon, InstagramIcon, WhatsAppIcon, YouTubeIcon } from "@/components/icons";
 import { instagramProfileUrl, whatsappUrl } from "@/lib/instagram";
@@ -84,6 +85,13 @@ export function Footer({
                   </Link>
                 </li>
               ))}
+            {isUpiEnabled(settings) && (
+              <li>
+                <Link href="/pay" className="transition hover:text-primary">
+                  Pay via UPI
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
 

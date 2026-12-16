@@ -9,6 +9,7 @@ import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductRail } from "@/components/store/product-rail";
 import { discountPercent } from "@/components/store/product-card";
 import { OrderPanel } from "@/components/OrderOnInstagram";
+import { isUpiEnabled } from "@/lib/upi";
 
 export const revalidate = 60;
 
@@ -167,6 +168,7 @@ export default async function ProductPage({ params }: Props) {
               locationRequired: settings.location_required,
               freeDeliveryEnabled: settings.free_delivery_enabled,
               freeDeliveryAbove: settings.free_delivery_above,
+              upiEnabled: isUpiEnabled(settings),
             }}
             siteUrl={SITE_URL}
           />

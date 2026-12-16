@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, MapPin, Minus, Plus, Truck } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
@@ -34,6 +35,7 @@ type OrderSettings = {
   locationRequired: boolean;
   freeDeliveryEnabled: boolean;
   freeDeliveryAbove: number;
+  upiEnabled: boolean;
 };
 
 type Location = { pincode: string; city: string; state: string };
@@ -490,6 +492,14 @@ export function OrderPanel({
             >
               <Copy className="size-4" /> Copy message again
             </button>
+            {settings.upiEnabled && (
+              <p className="pt-1 text-center text-xs text-muted-foreground">
+                Pay free with any UPI app after we confirm your total:{" "}
+                <Link href="/pay" className="font-semibold text-primary hover:underline">
+                  Pay via UPI
+                </Link>
+              </p>
+            )}
           </div>
         </SheetContent>
       </Sheet>
