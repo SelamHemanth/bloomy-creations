@@ -9,7 +9,7 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 
 export async function localLogin(password: string): Promise<{ ok: boolean; error?: string }> {
   const expected = process.env.ADMIN_PASSWORD;
-  if (isSupabaseConfigured || !expected) return { ok: false, error: "Local login is not enabled" };
+  if (isSupabaseConfigured || !expected || process.env.VERCEL) return { ok: false, error: "Local login is not enabled" };
   if (!timingSafeEqual(digest(String(password)), digest(expected))) {
     await new Promise((r) => setTimeout(r, 600));
     return { ok: false, error: "Wrong password" };

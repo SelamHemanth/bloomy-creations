@@ -16,6 +16,9 @@ export const LOCAL_DATA_DIR = path.join(process.cwd(), ".local-data");
 export const LOCAL_UPLOADS_DIR = path.join(LOCAL_DATA_DIR, "uploads");
 const DB_FILE = path.join(LOCAL_DATA_DIR, "db.json");
 
+/** Serverless hosts (Vercel) have a read-only filesystem: serve the seed catalogue and refuse writes. */
+export const LOCAL_READ_ONLY = Boolean(process.env.VERCEL);
+
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
 type DbError = { message: string };
@@ -148,6 +151,10 @@ function seed(): Tables {
 }
 
 function load(): Tables {
+  if (LOCAL_READ_ONLY) {
+    cache ??= { mtime: 0, data: seed() };
+    return cache.data;
+  }
   if (!fs.existsSync(DB_FILE)) {
     const seeded = seed();
     save(seeded);
@@ -506,6 +513,7 @@ class LocalQuery implements PromiseLike<Result> {
       return this.finish(db, rows.slice(this.rangeFrom, end), count);
     }
 
+    if (LOCAL_READ_ONLY) throw new Error("Saving needs Supabase on the live site. See README.");
     const db = structuredClone(load());
     let affected: Row[] = [];
     const inputs = Array.isArray(this.payload) ? this.payload : [this.payload];
