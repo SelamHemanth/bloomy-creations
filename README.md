@@ -1,119 +1,115 @@
 # Bloomy Creations
 
-Online catalogue for **Bloomy Creations**. Customers browse products (no login) and order through an
-Instagram DM to **@bloomy_creations__**. Delivery charges are confirmed in the chat. You manage
-everything from a private admin panel at `/admin`.
+Online store for **Bloomy Creations**. Anyone can browse; customers create an account to use the cart,
+wishlist and coupons, place an order, then send the order message in an Instagram DM to **@bloomy_creations__**.
+Delivery charges are confirmed in the chat. You manage everything from a private admin panel at `/admin`.
 
-Built with Next.js 15, Tailwind CSS, shadcn/ui and Supabase (database, image storage, admin login).
-Hosting on Vercel. Both have free plans that are enough to start.
+Built with Next.js 15, Tailwind CSS and shadcn/ui, hosted on Vercel. There is no paid database: data is stored as
+JSON files in a **private GitHub repository** (or in `.local-data/` on your computer).
 
 ---
 
-## 1. Run it on your computer (local mode)
-
-Without Supabase the site runs in **local mode**: products, categories, banners, pages and settings are saved
-to `.local-data/db.json` and uploaded photos to `.local-data/uploads/`. On first run it is filled with
-sample products you can edit or delete.
+## 1. Run it on your computer
 
 ```bash
 npm install
-cp .env.example .env.local   # set ADMIN_PASSWORD and ADMIN_SESSION_SECRET (any long random text)
+cp .env.example .env.local   # set ADMIN_PASSWORD and SESSION_SECRET (any long random text)
 npm run build && npm start   # open http://localhost:3000, admin at /admin
 ```
 
-Local mode works only on this computer. It does **not** work on Vercel (the server there cannot save
-files), so connect Supabase before putting the site online. Back up the `.local-data` folder to keep your data.
-To start fresh, stop the server and delete `.local-data`.
+Without the `GITHUB_DATA_*` settings, data is saved to `.local-data/db.json` and photos to `.local-data/uploads/`.
+On first run it is filled with sample products and three coupons. Back up `.local-data` to keep it; delete it to start fresh.
 
-## 2. Set up Supabase (one time, ~10 minutes)
+## 2. Data store: private GitHub repo
 
-1. Create a free account at [supabase.com](https://supabase.com) and click **New project**.
-2. Open **SQL Editor -> New query**, paste the contents of
-   [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**.
-   This creates all tables, security rules, the `media` image bucket and the default pages.
-3. Open **Authentication -> Users -> Add user -> Create new user**. Enter your email and a strong
-   password and tick **Auto Confirm User**.
-4. Back in **SQL Editor**, make that user the admin:
+The live site saves everything (products, photos, customers, carts, orders, coupons) in a private repo,
+one file per table in `data/` and photos in `uploads/`. Every change is a commit, so you get full history for free.
 
-   ```sql
-   insert into public.admins (email) values ('you@example.com');
-   ```
+```
+GITHUB_DATA_REPO=SelamHemanth/bloomy-creations-data
+GITHUB_DATA_TOKEN=<token with read/write access to that repo's contents>
+GITHUB_DATA_BRANCH=main
+GITHUB_DATA_COMMIT_NAME=Hemanth Selam
+GITHUB_DATA_COMMIT_EMAIL=hemanth.selam@gmail.com
+```
 
-5. Open **Project Settings -> API** and copy the **Project URL** and the **anon public** key into `.env.local`
-   (once these are set, the site uses Supabase instead of local mode):
+Best practice for the token: a **fine-grained token** limited to the data repo with *Contents: Read and write*
+(GitHub -> Settings -> Developer settings -> Fine-grained tokens). If the token is revoked or expires, the site can
+still be viewed but nothing can be saved until you set a new one in Vercel and redeploy.
 
-   ```
-   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-   NEXT_PUBLIC_SITE_URL=http://localhost:3000
-   ```
+## 3. Vercel
 
-6. Optional but recommended: **Authentication -> Sign In / Providers -> Email**, turn **off**
-   "Allow new users to sign up" so nobody else can create accounts.
-7. Restart `npm run dev` and sign in at `http://localhost:3000/admin`.
+Environment variables (Project -> Settings -> Environment Variables), then redeploy:
 
-## 3. Put it online with Vercel
+| Name | Value |
+| --- | --- |
+| `ADMIN_PASSWORD` | Password for `/admin` |
+| `SESSION_SECRET` | Long random text (signs login cookies; changing it logs everyone out) |
+| `NEXT_PUBLIC_SITE_URL` | `https://bloomy-creations.vercel.app` (or your domain) |
+| `GITHUB_DATA_*` | See section 2 |
+| `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASS` `MAIL_FROM` | Optional, for password-reset emails |
 
-1. Push this folder to a GitHub repository.
-2. At [vercel.com](https://vercel.com) click **Add New -> Project** and import the repository.
-3. Add the three environment variables from `.env.local`. Set `NEXT_PUBLIC_SITE_URL` to your live
-   address, e.g. `https://bloomycreations.in`.
-4. Click **Deploy**. Every push to GitHub redeploys automatically.
-5. To use your own domain: Vercel project -> **Settings -> Domains**.
+Deploy from this folder with `vercel deploy --prod`. To use your own domain: Project -> **Settings -> Domains**.
 
-Put the website link in your Instagram bio.
+### Password-reset emails (optional)
+
+With Gmail: turn on 2-step verification for the business account, create an **App password**
+(Google Account -> Security -> App passwords), then set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
+`SMTP_USER=<gmail address>`, `SMTP_PASS=<app password>`, `MAIL_FROM=Bloomy Creations <gmail address>`.
+Without these, "Forgot password" asks the customer to message you on Instagram, and you can reset it from
+**Admin -> Customers -> Reset password** (shows a one-time temporary password to send them).
 
 ---
 
-## Using the admin panel (`/admin`)
+## Customers
+
+- **Sign up** with name, unique username, email, mobile number and password. **Log in** with username, email *or* mobile.
+- **Cart**: add to cart / buy now on any product (with options and personalisation), change quantity, save for later.
+- **Coupons**: apply in the cart; the cart lists coupons available to them. Rules are checked again on the server.
+- **Checkout**: delivery address (saved to the account), normal/urgent speed, need-by date. Placing the order gives an
+  order number and a ready message to paste in the Instagram (or WhatsApp) chat.
+- **My account**: orders with a live tracking timeline, wishlist, coupons, profile, address, change password.
+
+## Admin panel (`/admin`)
 
 | Section | What you can do |
 | --- | --- |
-| Dashboard | Product counts, order-button clicks (last 30 days), most wanted products, low-stock items |
-| Products | Add / edit / duplicate / hide / delete. Multiple photos (drag to reorder), price & sale price, stock, category, tags, labels (Featured, New, Bestseller), options with extra price (Size, Colour...), customer inputs (Name to print, Gift message, Date), delivery note, SEO |
-| Categories | Categories and sub-categories with image, order and visibility |
-| Banners & Ads | Home slider (separate desktop & mobile images), announcement bar, popup offer. Optional start/end dates |
-| Pages | About, FAQ, Contact or any new page. Separate blocks with a blank line; a short first line ending in `?` or `:` becomes a card heading (great for FAQs) |
-| Delivery | Delivery note, customer location form (on/off, required), free-delivery offer above an amount |
-| Store settings | Name, tagline, logo, colours (with presets), fonts, Instagram username, WhatsApp, social links, order message template |
+| Dashboard | Product counts, order clicks, most ordered products, low-stock items |
+| Orders | Every order with customer, items, address and coupon. Update **status** (Placed -> Confirmed -> Packed -> Shipped -> Out for delivery -> Delivered, or Cancelled), **delivery charge**, courier, tracking number/link and a message to the customer. The customer sees it on their order page. Copy a UPI pay link for the final total |
+| Coupons | Percentage or flat discounts, max discount, minimum order, first order only, start/end dates, total and per-customer limits, hidden (secret) codes |
+| Customers | Accounts with order counts; reset a password; delete an account (orders are kept) |
+| Products | Photos, price and sale price, stock, category, tags, labels, options with extra price, customer inputs, delivery note, SEO |
+| Categories / Banners & Ads / Pages | Categories, home slider, announcement bar, popup offer, About/FAQ/Contact pages |
+| Delivery | Delivery note, free delivery above an amount |
+| Store settings | Name, logo, colours, fonts, Instagram, WhatsApp, social links, UPI payments |
 
-Photos are resized and compressed in the browser before upload, so you can upload straight from your phone.
+### Order flow
 
-### How ordering works
-
-1. Customer opens a product, picks options, fills customer inputs, quantity and (optionally) pincode/city/state and delivery speed.
-2. Taps **Order on Instagram**. The order message is copied and your Instagram chat opens (`ig.me/m/bloomy_creations__`).
-3. Customer pastes and sends. You reply with the delivery charge and payment details.
+1. Customer places the order on the site (status **Placed**) and sends you the message on Instagram.
+2. You confirm the delivery charge in the chat and enter it on the order (**Confirmed**). Send the pay link.
+3. As you pack and ship, update the status and add the courier and tracking number. The customer follows it in **My orders**.
 
 ### Getting paid (free UPI)
 
-In **Store settings -> UPI payments** enter your UPI ID (and optionally upload your own QR). The site then shows a
-**Pay via UPI** page at `/pay` with a QR code, copy-able UPI ID and an "open UPI app" button. There are no fees: money goes
-straight to your bank. After confirming a customer's total on Instagram, use **Payment link for a customer** in the
-same section to copy a link like `/pay?amount=1249` and send it in the chat. Check your UPI app or bank SMS for
-the payment (and ask for the screenshot) before dispatching.
-
-Edit the message in **Store settings -> Order message**. Placeholders:
-`{store} {product} {sku} {price} {quantity} {total} {options} {custom_fields} {delivery} {link}`
+In **Store settings -> UPI payments** enter your UPI ID (and optionally your own QR). The `/pay` page shows a QR code
+and an "open UPI app" button with no fees. Check your UPI app or bank SMS before dispatching.
 
 ---
 
 ## Project structure
 
 ```
-app/(public)/          storefront: home, shop, category/[slug], p/[slug], categories, [page]
-app/admin/             login, panel (dashboard, products, categories, banners, pages, delivery, settings), server actions
-components/store/      header, search, carousel, product card/rail/grid, filters, footer, bottom nav
-components/OrderOnInstagram.tsx   order panel, location form, message, Instagram/WhatsApp
-lib/data.ts            public data queries (falls back to demo data when Supabase is not set)
-lib/orderMessage.ts    builds the DM text from the template
-supabase/migrations/   database schema and security rules
-middleware.ts          protects /admin
+app/(public)/          storefront, cart, login/signup/password reset, account (orders, wishlist, coupons, profile)
+app/admin/             login, panel (orders, coupons, customers, products, ...), server actions
+lib/db/                data store (local file / private GitHub repo) and query helpers
+lib/auth/              admin and customer sessions, password hashing
+lib/actions/           customer server actions (account, cart, wishlist, coupons, orders)
+lib/cart.ts lib/coupons.ts   pricing and coupon rules (always checked on the server)
+middleware.ts          protects /admin, /account and /cart
 ```
 
 ## Notes
 
-- Public pages are cached and refresh within 60 seconds. Saving anything in the admin refreshes them immediately.
-- Only emails listed in the `admins` table can change data or upload images. This is enforced by
-  Supabase Row Level Security, not just the UI.
-- The site is installable on phones ("Add to Home Screen") and generates its icons from your logo/colours.
+- Public pages are cached and refresh within 60 seconds; admin changes refresh them immediately.
+- Prices and coupons are recalculated on the server when an order is placed, so they cannot be tampered with.
+- Passwords are stored as scrypt hashes. Changing a password logs out other devices.

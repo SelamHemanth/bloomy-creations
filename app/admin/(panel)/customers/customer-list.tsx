@@ -18,6 +18,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState("");
   const [temp, setTemp] = useState<{ name: string; username: string; password: string } | null>(null);
+  const [tempOpen, setTempOpen] = useState(false);
   const query = q.trim().toLowerCase();
   const shown = query
     ? customers.filter((c) => [c.name, c.username, c.email, c.phone].some((v) => v.toLowerCase().includes(query)))
@@ -29,6 +30,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
       const res = await resetCustomerPassword(c.id);
       if (!res.ok || !res.data) return void toast.error(res.ok ? "Failed" : res.error);
       setTemp({ name: c.name, username: c.username, password: res.data });
+      setTempOpen(true);
     });
   }
 
@@ -90,7 +92,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
         </div>
       )}
 
-      <Dialog open={temp !== null} onOpenChange={(o) => !o && setTemp(null)}>
+      <Dialog open={tempOpen} onOpenChange={setTempOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Temporary password</DialogTitle>
@@ -111,7 +113,7 @@ export function CustomerList({ customers }: { customers: (Customer & { orders: n
             </Button>
           </div>
           <DialogFooter>
-            <Button onClick={() => setTemp(null)}>Done</Button>
+            <Button onClick={() => setTempOpen(false)}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

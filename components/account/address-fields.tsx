@@ -68,7 +68,7 @@ export function AddressFields({
         maxLength: 6,
         onChange: (e) => {
           const pincode = e.target.value.replace(/\D/g, "").slice(0, 6);
-          onChange(pincode !== value.pincode && pincode.length === 6 ? { ...value, pincode, city: "", state: "" } : { ...value, pincode });
+          onChange({ ...value, pincode });
         },
       })}
       {field("city", "City / district", { autoComplete: "address-level2", required: true, maxLength: 60 })}

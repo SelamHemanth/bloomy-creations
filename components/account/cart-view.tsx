@@ -179,6 +179,7 @@ export function CartView({
       return;
     }
     const copied = await copyText(res.message);
+    setCoupon(null);
     setPlaced({ orderId: res.orderId, number: res.number, message: res.message, copied });
     setLines([]);
     void refresh();
