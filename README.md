@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bloomy Creations
 
-## Getting Started
+Online catalogue for **Bloomy Creations**. Customers browse products (no login) and order through an
+Instagram DM to **@bloomy_creations__**. Delivery charges are confirmed in the chat. You manage
+everything from a private admin panel at `/admin`.
 
-First, run the development server:
+Built with Next.js 15, Tailwind CSS, shadcn/ui and Supabase (database, image storage, admin login).
+Hosting on Vercel. Both have free plans that are enough to start.
+
+> Until Supabase is connected, the site runs in **demo mode** with sample products so you can preview the design.
+
+---
+
+## 1. Run it on your computer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in the values (step 2)
+npm run dev                  # open http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 2. Set up Supabase (one time, ~10 minutes)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Create a free account at [supabase.com](https://supabase.com) and click **New project**.
+2. Open **SQL Editor -> New query**, paste the contents of
+   [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**.
+   This creates all tables, security rules, the `media` image bucket and the default pages.
+3. Open **Authentication -> Users -> Add user -> Create new user**. Enter your email and a strong
+   password and tick **Auto Confirm User**.
+4. Back in **SQL Editor**, make that user the admin:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```sql
+   insert into public.admins (email) values ('you@example.com');
+   ```
 
-## Learn More
+5. Open **Project Settings -> API** and copy the **Project URL** and the **anon public** key into `.env.local`:
 
-To learn more about Next.js, take a look at the following resources:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+6. Optional but recommended: **Authentication -> Sign In / Providers -> Email**, turn **off**
+   "Allow new users to sign up" so nobody else can create accounts.
+7. Restart `npm run dev` and sign in at `http://localhost:3000/admin`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 3. Put it online with Vercel
 
-## Deploy on Vercel
+1. Push this folder to a GitHub repository.
+2. At [vercel.com](https://vercel.com) click **Add New -> Project** and import the repository.
+3. Add the three environment variables from `.env.local`. Set `NEXT_PUBLIC_SITE_URL` to your live
+   address, e.g. `https://bloomycreations.in`.
+4. Click **Deploy**. Every push to GitHub redeploys automatically.
+5. To use your own domain: Vercel project -> **Settings -> Domains**.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Put the website link in your Instagram bio.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Using the admin panel (`/admin`)
+
+| Section | What you can do |
+| --- | --- |
+| Dashboard | Product counts, order-button clicks (last 30 days), most wanted products, low-stock items |
+| Products | Add / edit / duplicate / hide / delete. Multiple photos (drag to reorder), price & sale price, stock, category, tags, labels (Featured, New, Bestseller), options with extra price (Size, Colour...), customer inputs (Name to print, Gift message, Date), delivery note, SEO |
+| Categories | Categories and sub-categories with image, order and visibility |
+| Banners & Ads | Home slider (separate desktop & mobile images), announcement bar, popup offer. Optional start/end dates |
+| Pages | About, FAQ, Contact or any new page. Separate blocks with a blank line; a short first line ending in `?` or `:` becomes a card heading (great for FAQs) |
+| Delivery | Delivery note, customer location form (on/off, required), free-delivery offer above an amount |
+| Store settings | Name, tagline, logo, colours (with presets), fonts, Instagram username, WhatsApp, social links, order message template |
+
+Photos are resized and compressed in the browser before upload, so you can upload straight from your phone.
+
+### How ordering works
+
+1. Customer opens a product, picks options, fills customer inputs, quantity and (optionally) pincode/city/state and delivery speed.
+2. Taps **Order on Instagram**. The order message is copied and your Instagram chat opens (`ig.me/m/bloomy_creations__`).
+3. Customer pastes and sends. You reply with the delivery charge and payment details.
+
+Edit the message in **Store settings -> Order message**. Placeholders:
+`{store} {product} {sku} {price} {quantity} {total} {options} {custom_fields} {delivery} {link}`
+
+---
+
+## Project structure
+
+```
+app/(public)/          storefront: home, shop, category/[slug], p/[slug], categories, [page]
+app/admin/             login, panel (dashboard, products, categories, banners, pages, delivery, settings), server actions
+components/store/      header, search, carousel, product card/rail/grid, filters, footer, bottom nav
+components/OrderOnInstagram.tsx   order panel, location form, message, Instagram/WhatsApp
+lib/data.ts            public data queries (falls back to demo data when Supabase is not set)
+lib/orderMessage.ts    builds the DM text from the template
+supabase/migrations/   database schema and security rules
+middleware.ts          protects /admin
+```
+
+## Notes
+
+- Public pages are cached and refresh within 60 seconds. Saving anything in the admin refreshes them immediately.
+- Only emails listed in the `admins` table can change data or upload images. This is enforced by
+  Supabase Row Level Security, not just the UI.
+- The site is installable on phones ("Add to Home Screen") and generates its icons from your logo/colours.
