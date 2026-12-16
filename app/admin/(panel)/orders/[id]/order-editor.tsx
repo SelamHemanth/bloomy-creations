@@ -67,7 +67,7 @@ export function OrderEditor({ order, currency, customerOrders }: { order: Order;
       </Link>
       <PageHeader
         title={`Order #${order.number}`}
-        description={`Placed ${formatDateTime(order.created_at)} via ${order.channel === "whatsapp" ? "WhatsApp" : "Instagram"}`}
+        description={`Placed on the website ${formatDateTime(order.created_at)} · customer chats on ${order.channel === "whatsapp" ? "WhatsApp" : "Instagram"}`}
         actions={<span className={cn("rounded-full px-3 py-1 text-sm font-bold", STATUS_BADGE[order.status])}>{STATUS_LABEL[order.status]}</span>}
       />
 
