@@ -5,6 +5,7 @@ import { getStore } from "@/lib/db/store";
 import { getSettings } from "@/lib/data";
 import { ordersOf } from "@/lib/cart";
 import { OrderCard } from "@/components/account/order-card";
+import { canPayOnSite } from "@/lib/upi";
 
 export default async function OrdersPage() {
   const customer = await customerOrLogin("/account/orders");
@@ -26,7 +27,7 @@ export default async function OrdersPage() {
           </Link>
         </div>
       ) : (
-        orders.map((o) => <OrderCard key={o.id} order={o} currency={settings.currency_symbol} />)
+        orders.map((o) => <OrderCard key={o.id} order={o} currency={settings.currency_symbol} upiOn={canPayOnSite(settings)} />)
       )}
     </div>
   );

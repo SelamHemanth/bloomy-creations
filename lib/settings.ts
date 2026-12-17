@@ -41,6 +41,14 @@ export type StoreSettings = {
   upi_id: string;
   upi_name: string;
   upi_qr_image: string;
+  /** Customers can pay by the admin's UPI QR and enter the transaction ID. */
+  pay_upi: boolean;
+  /** Automatic online payments through Razorpay (UPI, QR, cards). */
+  pay_online: boolean;
+  /** Public Razorpay key id; the secret lives in the private payment_keys table. */
+  razorpay_key_id: string;
+  /** Customers may arrange payment in the Instagram chat instead. */
+  pay_instagram: boolean;
   /** Applied festive theme id, or "" for the normal look. */
   festive_theme: string;
   /** ISO date-time after which the festive theme switches off, or "". */
@@ -76,6 +84,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   upi_id: "",
   upi_name: "",
   upi_qr_image: "",
+  pay_upi: true,
+  pay_online: false,
+  razorpay_key_id: "",
+  pay_instagram: true,
   festive_theme: "",
   festive_until: "",
   festive_greeting: "",

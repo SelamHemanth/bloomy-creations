@@ -336,7 +336,7 @@ export async function deletePage(id: string) {
 export async function saveSettings(values: Partial<StoreSettings>) {
   return run(async (db) => {
     const rows = Object.entries(values)
-      .filter(([key]) => key in DEFAULT_SETTINGS)
+      .filter(([key]) => key in DEFAULT_SETTINGS && key !== "pay_online" && key !== "razorpay_key_id")
       .map(([key, value]) => ({ key, value }));
     if (!rows.length) return;
     check(await db.from("settings").upsert(rows, { onConflict: "key" }));

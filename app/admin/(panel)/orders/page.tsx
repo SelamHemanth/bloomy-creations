@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/admin/form";
 import { STATUS_BADGE, STATUS_LABEL, formatDateTime, orderGrandTotal } from "@/lib/order-status";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PAYMENT_BADGE, PAYMENT_LABEL, paymentOf } from "@/lib/payment";
+import { canPayOnSite } from "@/lib/upi";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +22,23 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const all = ordersOf(db).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const query = q.trim().toLowerCase().replace(/^#/, "");
   const orders = all.filter((o) => {
+    if (status === "verify" && paymentOf(o).status !== "submitted") return false;
     if (status === "open" && !OPEN.includes(o.status)) return false;
-    if (status !== "open" && status !== "all" && o.status !== status) return false;
+    if (!["open", "all", "verify"].includes(status) && o.status !== status) return false;
     if (!query) return true;
     return [String(o.number), o.customer?.name, o.customer?.username, o.customer?.phone, o.customer?.email, o.tracking_number]
       .some((v) => String(v ?? "").toLowerCase().includes(query));
   });
   const count = (s: string) =>
-    s === "all" ? all.length : s === "open" ? all.filter((o) => OPEN.includes(o.status)).length : all.filter((o) => o.status === s).length;
-  const tabs = ["open", ...ORDER_STATUSES, "all"];
+    s === "all"
+      ? all.length
+      : s === "verify"
+        ? all.filter((o) => paymentOf(o).status === "submitted").length
+        : s === "open"
+          ? all.filter((o) => OPEN.includes(o.status)).length
+          : all.filter((o) => o.status === s).length;
+  const upiOn = canPayOnSite(settings);
+  const tabs = [...(upiOn || count("verify") ? ["verify"] : []), "open", ...ORDER_STATUSES, "all"];
   const href = (s: string) => `/admin/orders?status=${s}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
   return (
@@ -49,9 +59,10 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
             className={cn(
               "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
               status === s ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted",
+              s === "verify" && status !== s && count(s) > 0 && "border-sky-300 bg-sky-50 text-sky-800",
             )}
           >
-            {s === "open" ? "To do" : s === "all" ? "All" : STATUS_LABEL[s as OrderStatus]} ({count(s)})
+            {s === "verify" ? "Payments to verify" : s === "open" ? "To do" : s === "all" ? "All" : STATUS_LABEL[s as OrderStatus]} ({count(s)})
           </Link>
         ))}
       </div>
@@ -78,7 +89,12 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                     {formatPrice(orderGrandTotal(o), settings.currency_symbol)}
                     {o.delivery_charge === null && <span className="block text-[11px] font-normal text-amber-700">delivery not set</span>}
                   </span>
-                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", STATUS_BADGE[o.status])}>{STATUS_LABEL[o.status]}</span>
+                  <span className="flex flex-wrap gap-1">
+                    {(upiOn || paymentOf(o).status === "paid") && o.status !== "cancelled" && (
+                      <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", PAYMENT_BADGE[paymentOf(o).status])}>{PAYMENT_LABEL[paymentOf(o).status]}</span>
+                    )}
+                    <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", STATUS_BADGE[o.status])}>{STATUS_LABEL[o.status]}</span>
+                  </span>
                 </Link>
               </li>
             ))}

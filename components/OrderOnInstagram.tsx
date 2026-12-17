@@ -9,6 +9,7 @@ import { addToCart, toggleWishlist } from "@/lib/actions/shop";
 import { useSession } from "@/components/account/session-provider";
 import type { ChosenOption, CustomField, FilledField, ProductOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { BodyPortal } from "@/components/ui/body-portal";
 
 type OrderProduct = {
   id: string;
@@ -83,14 +84,14 @@ export function WishlistButton({ productId, className, slug }: { productId: stri
 
 export function OrderPanel({ product, settings }: { product: OrderProduct; settings: OrderSettings }) {
   const router = useRouter();
-  const { customer, loading: sessionLoading, refresh } = useSession();
+  const { customer, loading: sessionLoading, setCartCount } = useSession();
   const [selected, setSelected] = useState<Record<number, number>>(() =>
     Object.fromEntries(product.options.map((_, i) => [i, 0])),
   );
   const [fields, setFields] = useState<Record<number, string>>({});
   const [quantity, setQuantity] = useState(1);
   const [errors, setErrors] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState<"cart" | "buy" | null>(null);
+  const [busy, setBusy] = useState<"buy" | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const resumed = useRef(false);
 
@@ -129,11 +130,20 @@ export function OrderPanel({ product, settings }: { product: OrderProduct; setti
     return true;
   }
 
+  useEffect(() => {
+    router.prefetch("/cart");
+  }, [router]);
+
   async function submit(item: Pending) {
-    setBusy(item.buyNow ? "buy" : "cart");
+    // Add to cart feels instant: count and toast update now, the save finishes in the background.
+    if (!item.buyNow) {
+      setCartCount((c) => c + item.quantity);
+      toast.success("Added to cart", { action: { label: "View cart", onClick: () => router.push("/cart") } });
+    } else setBusy("buy");
     const res = await addToCart(item);
     if (!res.ok) {
       setBusy(null);
+      if (!item.buyNow) setCartCount((c) => c - item.quantity);
       if (res.login) {
         sessionStorage.setItem(PENDING_KEY, JSON.stringify(item));
         router.push(`/login?next=${encodeURIComponent(`/p/${product.slug}`)}`);
@@ -142,15 +152,8 @@ export function OrderPanel({ product, settings }: { product: OrderProduct; setti
       toast.error(res.error);
       return;
     }
-    await refresh();
-    if (item.buyNow) {
-      router.push("/cart");
-      return;
-    }
-    setBusy(null);
-    toast.success("Added to cart", {
-      action: { label: "View cart", onClick: () => router.push("/cart") },
-    });
+    setCartCount(() => res.cartCount);
+    if (item.buyNow) router.push("/cart");
   }
 
   function onAdd(buyNow: boolean) {
@@ -189,7 +192,7 @@ export function OrderPanel({ product, settings }: { product: OrderProduct; setti
         onClick={() => onAdd(false)}
         className="pressable flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-primary bg-background px-3 text-[15px] font-bold text-primary transition hover:bg-secondary disabled:border-muted disabled:text-muted-foreground"
       >
-        {busy === "cart" ? <Loader2 className="size-5 animate-spin" /> : <ShoppingBag className="size-5" />}
+        <ShoppingBag className="size-5" />
         <span className={cn(compact && "max-[360px]:hidden")}>{product.soldOut ? "Sold out" : "Add to cart"}</span>
       </button>
       {!product.soldOut && (
@@ -310,17 +313,19 @@ export function OrderPanel({ product, settings }: { product: OrderProduct; setti
       </p>
 
       {/* sticky bottom bar on phones */}
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <div className="leading-tight">
-            <span key={total} className="animate-pop block text-lg font-bold">
-              {formatPrice(total, settings.currency)}
-            </span>
-            <span className="text-[11px] text-muted-foreground">{freeDelivery ? "Free delivery" : "+ delivery"}</span>
+      <BodyPortal>
+        <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
+          <div className="flex items-center gap-3 px-4 py-2.5">
+            <div className="leading-tight">
+              <span key={total} className="animate-pop block text-lg font-bold">
+                {formatPrice(total, settings.currency)}
+              </span>
+              <span className="text-[11px] text-muted-foreground">{freeDelivery ? "Free delivery" : "+ delivery"}</span>
+            </div>
+            {buttons(true)}
           </div>
-          {buttons(true)}
         </div>
-      </div>
+      </BodyPortal>
     </div>
   );
 }

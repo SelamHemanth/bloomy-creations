@@ -27,7 +27,7 @@ export default async function PublicLayout({
 
   return (
     <SessionProvider>
-      <div className="flex min-h-dvh flex-col">
+      <div className="festive-page flex min-h-dvh flex-col">
         <AnnouncementBar items={banners.announcement} />
         <Header settings={settings} categories={categories} />
         <div className="flex-1">{children}</div>

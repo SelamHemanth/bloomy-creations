@@ -7,6 +7,7 @@ import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { checkUsername, login, requestPasswordReset, resetPassword, signup } from "@/lib/actions/account";
 import { useSession } from "@/components/account/session-provider";
 import { cn } from "@/lib/utils";
+import { safePath } from "@/lib/safe-path";
 
 export const inputClass =
   "h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none transition focus:border-primary focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--primary)_15%,transparent)] aria-[invalid=true]:border-destructive";
@@ -103,8 +104,7 @@ export function SubmitButton({ loading, children }: { loading: boolean; children
 }
 
 function useNext() {
-  const next = useSearchParams().get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/account";
+  return safePath(useSearchParams().get("next"));
 }
 
 export function LoginForm() {

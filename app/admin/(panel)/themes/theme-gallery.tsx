@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, PageHeader, ToggleRow } from "@/components/admin/form";
 import { FestiveBanner } from "@/components/store/festive";
 import { saveSettings } from "@/app/admin/actions";
-import { FESTIVE_THEMES, findFestiveTheme, type FestiveTheme } from "@/lib/festive-themes";
+import { FESTIVE_THEMES, findFestiveTheme, type FestiveTheme, SCENE_LABEL } from "@/lib/festive-themes";
 import { formatDateTime } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
 
@@ -221,8 +221,8 @@ export function ThemeGallery({ current }: { current: Current }) {
                   <Input type="datetime-local" value={form.until} onChange={(e) => setForm((f) => ({ ...f, until: e.target.value }))} />
                 </Field>
                 <ToggleRow
-                  label="Falling decorations"
-                  description={`Shows ${applying.particles.join(" ")} falling for a few seconds when a customer opens the store.`}
+                  label="Animated effects"
+                  description={`Opens with ${SCENE_LABEL[applying.burst]}, then keeps ${applying.scene.map((s) => SCENE_LABEL[s]).join(" and ")} gently moving on every page.`}
                   checked={form.effects}
                   onCheckedChange={(v) => setForm((f) => ({ ...f, effects: v }))}
                 />

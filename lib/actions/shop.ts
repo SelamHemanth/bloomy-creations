@@ -13,6 +13,10 @@ import { buildPlacedOrderMessage } from "@/lib/orderMessage";
 import { ORDER_NOTICE, addNotification, orderNotification } from "@/lib/notifications";
 import { notificationEmail, trySendMail } from "@/lib/mail";
 import { MAX_ADDRESSES, sameAddress, savedAddresses, stripId } from "@/lib/addresses";
+import { EMPTY_PAYMENT, isValidPaymentRef, normalizePaymentRef, payableAmount, paymentOf } from "@/lib/payment";
+import { canPayOnSite, isUpiEnabled } from "@/lib/upi";
+import { formatPrice } from "@/lib/settings";
+import { SLOW_DOWN, allow } from "@/lib/rate-limit";
 import type { Address, ChosenOption, FilledField, Order, OrderItem, SavedAddress } from "@/lib/types";
 
 type Fail = { ok: false; error: string; login?: boolean; field?: string };
@@ -34,6 +38,7 @@ export async function addToCart(input: {
 }): Promise<{ ok: true; cartCount: number; itemId: string } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
   const quantity = Math.max(1, Math.min(99, Math.floor(Number(input.quantity) || 1)));
 
   const result = await getStore().mutate((db): { ok: true; cartCount: number; itemId: string } | Fail => {
@@ -74,6 +79,7 @@ export async function addToCart(input: {
 export async function updateCartQuantity(itemId: string, quantity: number): Promise<{ ok: true; cartCount: number } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
   const q = Math.floor(Number(quantity) || 0);
   return getStore().mutate((db) => {
     const row = db.cart_items.find((c) => c.id === itemId && c.customer_id === customer.id);
@@ -88,6 +94,7 @@ export async function updateCartQuantity(itemId: string, quantity: number): Prom
 export async function removeCartItem(itemId: string, saveForLater = false): Promise<{ ok: true; cartCount: number; wishlist: string[] } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
   return getStore().mutate((db) => {
     const row = db.cart_items.find((c) => c.id === itemId && c.customer_id === customer.id);
     if (row) {
@@ -107,6 +114,7 @@ export async function removeCartItem(itemId: string, saveForLater = false): Prom
 export async function toggleWishlist(productId: string): Promise<{ ok: true; saved: boolean; wishlist: string[] } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
   return getStore().mutate((db): { ok: true; saved: boolean; wishlist: string[] } | Fail => {
     const existing = db.wishlist.find((w) => w.customer_id === customer.id && w.product_id === productId);
     let saved = false;
@@ -128,6 +136,8 @@ export async function toggleWishlist(productId: string): Promise<{ ok: true; sav
 export async function checkCoupon(code: string): Promise<{ ok: true; code: string; discount: number; description: string } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
+  if (!allow(`checkCoupon:${customer.id}`, 20, 10 * 60_000)) return fail(SLOW_DOWN);
   const clean = normalizeCode(code);
   if (!clean) return fail("Enter a coupon code");
   const [db, settings] = await Promise.all([getStore().read(), getSettings()]);
@@ -161,15 +171,25 @@ export async function placeOrder(input: {
   speed: "normal" | "urgent";
   neededBy: string;
   channel: "instagram" | "whatsapp";
-}): Promise<{ ok: true; orderId: string; number: number; message: string } | Fail> {
+}): Promise<{ ok: true; orderId: string; number: number; message: string; payable: number | null; upi: boolean } | Fail> {
   const customer = await getCustomer();
   if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
+  if (!allow(`placeOrder:${customer.id}`, 10, 10 * 60_000)) return fail(SLOW_DOWN);
   const addr = cleanAddress(input.address);
   if ("ok" in addr) return addr;
   const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(input.neededBy ?? "") ? input.neededBy : "";
   const speed = input.speed === "urgent" ? "urgent" : "normal";
   const channel = input.channel === "whatsapp" ? "whatsapp" : "instagram";
   const settings = await getSettings();
+  const upiOn = canPayOnSite(settings);
+  const placedBody = (o: Order) => {
+    if (!upiOn) return ORDER_NOTICE.placed.body;
+    const due = payableAmount(o);
+    return due !== null
+      ? `Pay ${formatPrice(due, settings.currency_symbol)} by UPI from your order page. We confirm the order once payment is received.`
+      : "We'll confirm the delivery charge soon. Then you can pay by UPI from your order page.";
+  };
 
   const result = await getStore().mutate((db): { ok: true; order: Order } | Fail => {
     const lines = buildCart(db, customer.id);
@@ -224,12 +244,13 @@ export async function placeOrder(input: {
       events: [{ status: "placed", note: "Order placed on the website", at: now }],
       admin_note: "",
       channel,
+      payment: EMPTY_PAYMENT,
       updated_at: now,
     }) as unknown as Order;
 
     for (const item of items) insertRow(db, "order_clicks", { product_id: item.product_id, channel });
     const placedNotice = orderNotification(order, "placed");
-    if (placedNotice) addNotification(db, placedNotice);
+    if (placedNotice) addNotification(db, { ...placedNotice, body: placedBody(order) });
     deleteRows(db, "cart_items", db.cart_items.filter((c) => c.customer_id === customer.id));
     const row = db.customers.find((c) => c.id === customer.id);
     if (row) {
@@ -253,7 +274,7 @@ export async function placeOrder(input: {
       storeName: settings.store_name,
       name: customer.name,
       title: notice.title(result.order.number),
-      body: notice.body,
+      body: placedBody(result.order),
       link: `${SITE_URL}/account/orders/${result.order.id}`,
     }),
   });
@@ -262,5 +283,37 @@ export async function placeOrder(input: {
     currency: settings.currency_symbol,
     trackUrl: `${SITE_URL}/account/orders/${result.order.id}`,
   });
-  return { ok: true, orderId: result.order.id, number: result.order.number, message };
+  return {
+    ok: true,
+    orderId: result.order.id,
+    number: result.order.number,
+    message,
+    payable: upiOn ? payableAmount(result.order) : null,
+    upi: upiOn,
+  };
+}
+
+export async function submitPayment(orderId: string, reference: string): Promise<{ ok: true } | Fail> {
+  const customer = await getCustomer();
+  if (!customer) return NEED_LOGIN;
+  if (!allow(`shop:${customer.id}`, 60, 60_000)) return fail(SLOW_DOWN);
+  if (!allow(`submitPayment:${customer.id}`, 8, 10 * 60_000)) return fail(SLOW_DOWN);
+  const ref = normalizePaymentRef(String(reference ?? ""));
+  if (!isValidPaymentRef(ref)) return fail("Enter the UPI transaction ID / UTR exactly as shown in your UPI app (usually 12 digits)", { field: "ref" });
+  if (!isUpiEnabled(await getSettings())) return fail("UPI payment isn't available right now. Please use another payment option.");
+  return getStore().mutate((db) => {
+    const row = db.orders.find((o) => o.id === orderId && o.customer_id === customer.id);
+    if (!row) return fail("Order not found");
+    const order = row as unknown as Order;
+    const payment = paymentOf(order);
+    if (payment.status === "paid") return fail("This order is already paid");
+    if (payment.status === "submitted") return fail("We're already checking your payment");
+    const amount = payableAmount(order);
+    if (amount === null) return fail("Please wait until we confirm the delivery charge");
+    const used = ordersOf(db).some((o) => o.id !== orderId && paymentOf(o).ref === ref);
+    if (used) return fail("This transaction ID was already used for another order", { field: "ref" });
+    row.payment = { ...payment, status: "submitted", ref, note: "", amount, submitted_at: new Date().toISOString(), method: "upi" };
+    row.updated_at = new Date().toISOString();
+    return { ok: true as const };
+  }, `Payment submitted for order #${orderId.slice(0, 8)}`);
 }

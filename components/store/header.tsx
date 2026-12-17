@@ -8,6 +8,8 @@ import { HeaderShell } from "./header-shell";
 import { SearchBar } from "./search-bar";
 import { CategoryNav } from "./category-nav";
 import { HeaderActions } from "./header-actions";
+import { HeaderGarland } from "./festive";
+import { activeFestiveTheme } from "@/lib/festive-themes";
 
 export function Header({ settings, categories }: { settings: StoreSettings; categories: Category[] }) {
   const topLevel = categories.filter((c) => !c.parent_id);
@@ -20,6 +22,7 @@ export function Header({ settings, categories }: { settings: StoreSettings; cate
 
   return (
     <HeaderShell>
+      <HeaderGarland activeId={activeFestiveTheme(settings)?.id ?? null} />
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 pt-2.5 pb-2 md:gap-6 md:py-3">
         <Link href="/" aria-label={`${settings.store_name} home`} className="shrink-0">
           <Logo storeName={settings.store_name} logoUrl={settings.logo_url} />

@@ -8,12 +8,14 @@ import { getSettings } from "@/lib/data";
 import { ordersOf } from "@/lib/cart";
 import { formatPrice } from "@/lib/settings";
 import { instagramDmUrl } from "@/lib/instagram";
-import { isUpiEnabled } from "@/lib/upi";
+import { isOnlineEnabled, isUpiEnabled } from "@/lib/upi";
 import { formatAddress } from "@/lib/orderMessage";
 import { STATUS_BADGE, STATUS_LABEL, formatDateTime, orderGrandTotal, safeTrackingUrl } from "@/lib/order-status";
 import { OrderTimeline } from "@/components/account/order-timeline";
 import { CopyButton } from "@/components/account/copy-button";
 import { cn } from "@/lib/utils";
+import { PAYMENT_BADGE, PAYMENT_LABEL, payableAmount, paymentOf } from "@/lib/payment";
+import { OrderPaymentCard } from "@/components/account/order-payment";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,7 +28,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const total = orderGrandTotal(order);
   const trackUrl = safeTrackingUrl(order.tracking_url);
   const notes = [...(order.events ?? [])].filter((e) => e.note).reverse();
-  const canPay = isUpiEnabled(settings) && order.delivery_charge !== null && order.status !== "cancelled";
+  const onlineOn = Boolean(isOnlineEnabled(settings));
+  const qrOn = isUpiEnabled(settings);
+  const instagramPay = settings.pay_instagram !== false && Boolean(settings.instagram_username);
+  const upiOn = onlineOn || qrOn;
+  const payment = paymentOf(order);
   const address = order.delivery?.address;
 
   return (
@@ -40,7 +46,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <h1 className="text-xl font-bold">Order #{order.number}</h1>
           <p className="text-xs text-muted-foreground">Placed on {formatDateTime(order.created_at)}</p>
         </div>
-        <span className={cn("rounded-full px-3 py-1 text-sm font-bold", STATUS_BADGE[order.status])}>{STATUS_LABEL[order.status]}</span>
+        <div className="flex flex-wrap gap-2">
+          {upiOn && order.status !== "cancelled" && (
+            <span className={cn("rounded-full px-3 py-1 text-sm font-bold", PAYMENT_BADGE[payment.status])}>{PAYMENT_LABEL[payment.status]}</span>
+          )}
+          <span className={cn("rounded-full px-3 py-1 text-sm font-bold", STATUS_BADGE[order.status])}>{STATUS_LABEL[order.status]}</span>
+        </div>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -49,7 +60,22 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <OrderTimeline order={order} />
         </section>
 
-        <div className="space-y-4">
+        <div className={cn("space-y-4", upiOn && payment.status !== "paid" && order.status !== "cancelled" && "max-md:order-first")}>
+          {(upiOn || instagramPay || payment.status === "paid") && (
+            <OrderPaymentCard
+              orderId={order.id}
+              orderNumber={order.number}
+              amount={payableAmount(order)}
+              payment={payment}
+              cancelled={order.status === "cancelled"}
+              currency={settings.currency_symbol}
+              storeName={settings.store_name}
+              brandColor={settings.primary_color}
+              online={onlineOn}
+              upi={qrOn ? { id: settings.upi_id, name: settings.upi_name, qrImage: settings.upi_qr_image } : null}
+              instagramUrl={instagramPay ? instagramDmUrl(settings.instagram_username) : null}
+            />
+          )}
           {(order.courier || order.tracking_number || trackUrl) && (
             <section className="animate-rise rounded-2xl border bg-card p-4">
               <h2 className="flex items-center gap-2 font-bold">
@@ -125,14 +151,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <dd>{price(total)}</dd>
               </div>
             </dl>
-            {canPay && (
-              <Link
-                href={`/pay?amount=${total}`}
-                className="pressable mt-3 flex h-11 items-center justify-center rounded-xl bg-emerald-600 text-sm font-bold text-white"
-              >
-                Pay {price(total)} via UPI
-              </Link>
-            )}
           </section>
         </div>
       </div>

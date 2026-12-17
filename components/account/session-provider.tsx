@@ -13,6 +13,7 @@ type SessionContextValue = SessionInfo & {
   loading: boolean;
   refresh: () => Promise<void>;
   setWishlist: (ids: string[]) => void;
+  setCartCount: (update: (count: number) => number) => void;
   clearUnread: () => void;
 };
 
@@ -23,6 +24,7 @@ const SessionContext = createContext<SessionContextValue>({
   loading: true,
   refresh: async () => undefined,
   setWishlist: () => undefined,
+  setCartCount: () => undefined,
   clearUnread: () => undefined,
 });
 
@@ -50,6 +52,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       loading,
       refresh,
       setWishlist: (wishlist: string[]) => setInfo((i) => ({ ...i, wishlist })),
+      setCartCount: (update: (count: number) => number) => setInfo((i) => ({ ...i, cartCount: Math.max(0, update(i.cartCount)) })),
       clearUnread: () => setInfo((i) => ({ ...i, unread: 0 })),
     }),
     [info, loading, refresh],

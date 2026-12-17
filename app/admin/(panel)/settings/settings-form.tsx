@@ -38,6 +38,8 @@ const KEYS: (keyof StoreSettings)[] = [
   "upi_id",
   "upi_name",
   "upi_qr_image",
+  "pay_upi",
+  "pay_instagram",
 ];
 
 const PRESETS = [
@@ -76,7 +78,7 @@ function PaymentLinkHelper() {
       <p className="text-xs text-muted-foreground">
         After you confirm the total on Instagram, enter it here and send the link. The amount is filled in for them.
       </p>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex flex-wrap gap-2">
         <Input
           inputMode="decimal"
           placeholder="Total, e.g. 1249"
@@ -109,9 +111,9 @@ function PaymentLinkHelper() {
   );
 }
 
-export function StoreSettingsForm({ initial }: { initial: StoreSettings }) {
+export function StoreSettingsForm({ initial, after }: { initial: StoreSettings; after?: React.ReactNode }) {
   return (
-    <SettingsForm initial={initial} keys={KEYS}>
+    <SettingsForm initial={initial} keys={KEYS} after={after}>
       {({ values, set }) => {
         const preview = buildOrderMessage(values.message_template, {
           storeName: values.store_name,
@@ -277,12 +279,26 @@ export function StoreSettingsForm({ initial }: { initial: StoreSettings }) {
             </Section>
 
             <Section
-              title="UPI payments"
-              description="Free: customers pay straight to your bank account with any UPI app. Shown on the Pay via UPI page."
+              title="UPI QR payments (manual)"
+              description="Free, no fees: customers pay your QR from their order page and enter the UPI transaction ID. You check your bank app and confirm the payment on the order, which confirms the order."
               className="lg:col-span-2"
             >
+              <div className="grid gap-3 *:min-w-0 md:grid-cols-2">
+                <ToggleRow
+                  label="Accept UPI QR payments"
+                  description="Needs a UPI ID or QR image below."
+                  checked={values.pay_upi !== false}
+                  onCheckedChange={(v) => set("pay_upi", v)}
+                />
+                <ToggleRow
+                  label="Allow paying on Instagram"
+                  description="Shows a “Message us to pay” link on unpaid orders."
+                  checked={values.pay_instagram !== false}
+                  onCheckedChange={(v) => set("pay_instagram", v)}
+                />
+              </div>
               <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-                <div className="space-y-3">
+                <div className="min-w-0 space-y-3">
                   <Field
                     label="UPI ID"
                     htmlFor="s-upi"

@@ -15,7 +15,7 @@ export function HeaderShell({ children }: { children: React.ReactNode }) {
   return (
     <header
       className={cn(
-        "festive-header sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md transition-shadow duration-300",
+        "festive-bar sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md transition-shadow duration-300",
         scrolled ? "shadow-[0_6px_20px_-12px_rgb(0_0_0/0.3)]" : "shadow-none",
       )}
     >

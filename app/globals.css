@@ -35,12 +35,6 @@
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
   }
-  @keyframes festive-fall {
-    0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
-    10% { opacity: 1; }
-    85% { opacity: 1; }
-    100% { transform: translate3d(var(--drift, 20px), 105vh, 0) rotate(var(--spin, 200deg)); opacity: 0; }
-  }
   @keyframes wiggle {
     0%, 100% { transform: rotate(0); }
     20% { transform: rotate(14deg); }
@@ -213,20 +207,98 @@
     scroll-behavior: auto !important;
   }
 }
-/* Festive theme tint: only applies when a theme sets --festive-a / --festive-b. */
-.festive-header {
+@keyframes festive-flicker {
+  0%, 100% { opacity: 1; }
+  7% { opacity: 0.82; }
+  9% { opacity: 1; }
+  46% { opacity: 0.92; }
+  49% { opacity: 0.42; }
+  52% { opacity: 1; }
+  78% { opacity: 0.9; }
+  80% { opacity: 1; }
+}
+@keyframes festive-swing {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+@keyframes festive-flutter {
+  0%, 100% { transform: skewX(0) scaleY(1) rotate(0); }
+  25% { transform: skewX(6deg) scaleY(0.96) rotate(2.5deg); }
+  50% { transform: skewX(-3deg) scaleY(1.02) rotate(-1deg); }
+  75% { transform: skewX(4deg) scaleY(0.97) rotate(-2.5deg); }
+}
+@keyframes festive-float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-7px) rotate(4deg); }
+}
+@keyframes festive-halo {
+  0%, 100% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+@keyframes festive-shine {
+  from { transform: translateX(-120%) skewX(-18deg); }
+  to { transform: translateX(320%) skewX(-18deg); }
+}
+.festive-flicker { animation: festive-flicker 3s linear infinite; }
+.festive-swing { transform-origin: 50% 0; animation: festive-swing 2.8s ease-in-out infinite alternate; }
+.festive-flutter { transform-origin: 50% 0; animation: festive-flutter 2.4s ease-in-out infinite; }
+.festive-halo { animation: festive-halo 2.6s ease-in-out infinite; }
+.festive-float { animation: festive-float 3.5s ease-in-out infinite; }
+.festive-banner { background-size: 200% 100%; animation: festive-pan 10s ease-in-out infinite alternate; }
+@keyframes festive-pan {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+.festive-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: festive-shine 4.5s ease-in-out infinite;
+}
+
+/* Festive mode: everything below only applies while a theme is applied or previewed. */
+html[data-festive] .festive-page {
+  background-image:
+    var(--festive-pattern),
+    linear-gradient(180deg, color-mix(in oklch, var(--festive-a) 45%, white), color-mix(in oklch, var(--festive-b) 18%, white) 60vh, white 140vh);
+  background-repeat: repeat, no-repeat;
+}
+html[data-festive] .festive-sticker::after {
+  content: var(--festive-emoji);
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: flex;
+  width: 1.9rem;
+  height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.25);
+  font-size: 1rem;
+  pointer-events: none;
+}
+html[data-festive] .festive-title::after {
+  content: var(--festive-emoji);
+  margin-left: 0.4rem;
+  display: inline-block;
+  animation: festive-float 3.5s ease-in-out infinite;
+}
+html[data-festive] .festive-card {
+  border-color: color-mix(in oklch, var(--primary) 22%, var(--border));
+  box-shadow: 0 8px 24px -18px var(--primary);
+}
+html[data-festive] .festive-bar {
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklch, var(--festive-a) 38%, transparent),
-    color-mix(in oklch, var(--festive-b) 38%, transparent)
+    color-mix(in oklch, var(--festive-a) 45%, transparent),
+    color-mix(in oklch, var(--festive-b) 45%, transparent)
   );
 }
-.festive-particle {
-  position: absolute;
-  top: 0;
-  animation: festive-fall var(--dur, 8s) linear var(--delay, 0s) 1 both;
-  will-change: transform, opacity;
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .festive-particle { display: none; }
+  .festive-flicker, .festive-swing, .festive-flutter, .festive-halo, .festive-float, .festive-banner, .festive-shine::before, html[data-festive] .festive-title::after { animation: none; }
 }

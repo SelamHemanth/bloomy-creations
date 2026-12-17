@@ -200,8 +200,30 @@ export type Order = {
   events: TrackingEvent[];
   admin_note: string;
   channel: "instagram" | "whatsapp";
+  /** Missing on orders placed before UPI payments existed. */
+  payment?: OrderPayment;
   created_at: string;
   updated_at: string;
+};
+
+export type PaymentStatus = "pending" | "submitted" | "paid" | "rejected";
+
+/** How the order was paid: online gateway, UPI QR checked by the admin, or arranged on Instagram / by hand. */
+export type PaymentMethod = "online" | "upi" | "manual";
+
+export type OrderPayment = {
+  status: PaymentStatus;
+  /** UPI transaction / reference number (UTR) the customer entered. */
+  ref: string;
+  /** Reason shown to the customer when the admin couldn't verify the payment. */
+  note: string;
+  amount: number | null;
+  submitted_at: string | null;
+  paid_at: string | null;
+  method?: PaymentMethod;
+  /** Razorpay order id for the current online attempt. */
+  gateway_order_id?: string;
+  gateway_amount?: number;
 };
 
 export type Coupon = {

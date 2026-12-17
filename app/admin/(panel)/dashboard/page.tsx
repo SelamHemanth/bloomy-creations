@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { AlertTriangle, EyeOff, FolderTree, MousePointerClick, Package, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, EyeOff, FolderTree, IndianRupee, MousePointerClick, Package, Plus, QrCode, Sparkles } from "lucide-react";
 import { getAdminSession } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/form";
 import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
+import { getStore } from "@/lib/db/store";
+import { getSettings } from "@/lib/data";
+import { ordersOf } from "@/lib/cart";
+import { paymentOf } from "@/lib/payment";
+import { canPayOnSite } from "@/lib/upi";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +32,10 @@ export default async function DashboardPage() {
       .limit(8),
   ]);
 
+  const [store, settings] = await Promise.all([getStore().read(), getSettings()]);
+  const toVerify = ordersOf(store).filter((o) => paymentOf(o).status === "submitted").length;
+  const upiOn = canPayOnSite(settings);
+
   const stats = [
     { label: "Products", value: total.count ?? 0, icon: Package, href: "/admin/products" },
     { label: "Categories", value: categories.count ?? 0, icon: FolderTree, href: "/admin/categories" },
@@ -47,6 +56,33 @@ export default async function DashboardPage() {
           </Button>
         }
       />
+
+      {toVerify > 0 && (
+        <Link
+          href="/admin/orders?status=verify"
+          className="animate-rise pressable mb-4 flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-900 transition hover:shadow-md"
+        >
+          <IndianRupee className="size-6 shrink-0" />
+          <span className="min-w-0 flex-1 text-sm">
+            <b className="block text-base">
+              {toVerify} payment{toVerify === 1 ? "" : "s"} to verify
+            </b>
+            Check your bank or UPI app, then confirm to confirm the order.
+          </span>
+        </Link>
+      )}
+      {!upiOn && (
+        <Link
+          href="/admin/settings"
+          className="animate-rise pressable mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 transition hover:shadow-md"
+        >
+          <QrCode className="size-6 shrink-0" />
+          <span className="min-w-0 flex-1 text-sm">
+            <b className="block text-base">Set up payments</b>
+            Add your UPI QR (free) or turn on online payments in Store settings so customers can pay for orders.
+          </span>
+        </Link>
+      )}
 
       <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, href }, i) => (

@@ -30,7 +30,7 @@ export function CategoryStrip({ categories }: { categories: Category[] }) {
   if (!categories.length) return null;
   return (
     <section className="animate-rise px-4 sm:px-0">
-      <h2 className="mb-3 font-sans text-lg font-bold tracking-tight sm:text-xl">Shop by category</h2>
+      <h2 className="festive-title mb-3 font-sans text-lg font-bold tracking-tight sm:text-xl">Shop by category</h2>
       <div className="stagger grid grid-cols-4 gap-x-3 gap-y-4 sm:flex sm:gap-4 sm:overflow-x-auto sm:pb-2 no-scrollbar">
         {categories.map((c, i) => (
           <CategoryTile

@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/data";
 import { buildCart, cartTotals, couponOffers, ordersOf } from "@/lib/cart";
 import { LogoutButton } from "@/components/account/account-nav";
 import { OrderCard } from "@/components/account/order-card";
+import { canPayOnSite } from "@/lib/upi";
 import { notificationsFor, unreadCount } from "@/lib/notifications";
 import { savedAddresses } from "@/lib/addresses";
 
@@ -79,7 +80,7 @@ export default async function AccountPage() {
             </Link>
           </div>
         ) : (
-          (active.length ? active : orders).slice(0, 3).map((o) => <OrderCard key={o.id} order={o} currency={settings.currency_symbol} />)
+          (active.length ? active : orders).slice(0, 3).map((o) => <OrderCard key={o.id} order={o} currency={settings.currency_symbol} upiOn={canPayOnSite(settings)} />)
         )}
       </section>
 

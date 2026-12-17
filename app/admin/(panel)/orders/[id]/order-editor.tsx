@@ -18,8 +18,9 @@ import { whatsappUrl } from "@/lib/instagram";
 import { STATUS_BADGE, STATUS_LABEL, formatDateTime } from "@/lib/order-status";
 import { ORDER_STATUSES, type Order } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PaymentPanel } from "./payment-panel";
 
-export function OrderEditor({ order, currency, customerOrders }: { order: Order; currency: string; customerOrders: number }) {
+export function OrderEditor({ order, currency, customerOrders, upiOn }: { order: Order; currency: string; customerOrders: number; upiOn: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [values, setValues] = useState<OrderUpdate>({
@@ -71,8 +72,9 @@ export function OrderEditor({ order, currency, customerOrders }: { order: Order;
         actions={<span className={cn("rounded-full px-3 py-1 text-sm font-bold", STATUS_BADGE[order.status])}>{STATUS_LABEL[order.status]}</span>}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
+          <PaymentPanel order={order} currency={currency} upiOn={upiOn} />
           <Section title="Status & tracking" description="Customers see the status, courier, tracking link and your message on their order page.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Status" htmlFor="o-status">

@@ -26,13 +26,15 @@ export const TABLES = [
   "orders",
   "coupons",
   "notifications",
+  "payment_keys",
 ] as const;
 
 export type TableName = (typeof TABLES)[number];
 
 export interface DataStore {
   readonly kind: "file" | "github" | "readonly";
-  read(): Promise<Tables>;
+  /** `fresh` skips the short read cache, for pages that must show a change the customer just made. */
+  read(options?: { fresh?: boolean }): Promise<Tables>;
   /** Runs `fn` on a fresh copy and saves the tables it changed. `fn` may run more than once on write conflicts. */
   mutate<T>(fn: (db: Tables) => T, message?: string): Promise<T>;
   readFile(filePath: string): Promise<Buffer | null>;
@@ -198,6 +200,8 @@ const gitBlobSha = (content: string) => {
 };
 
 const READ_TTL_MS = 3000;
+/** Larger files go through the Git trees API. */
+const SINGLE_FILE_LIMIT = 900_000;
 
 class GitHubStore implements DataStore {
   readonly kind = "github";
@@ -277,14 +281,15 @@ class GitHubStore implements DataStore {
     await this.refreshing;
   }
 
-  async read() {
-    await this.ensure();
+  async read(options?: { fresh?: boolean }) {
+    await this.ensure(options?.fresh);
     return this.state!.tables;
   }
 
   async mutate<T>(fn: (db: Tables) => T, message = "Update store data") {
     for (let attempt = 0; attempt < 6; attempt++) {
-      await this.ensure(true);
+      // Write from the cached copy; GitHub rejects the write if it's stale and we retry with fresh data.
+      await this.ensure(attempt > 0);
       const base = this.state!;
       const db = structuredClone(base.tables);
       const result = fn(db);
@@ -292,33 +297,51 @@ class GitHubStore implements DataStore {
       if (!changed.length) return result;
 
       const files = changed.map((t) => ({ table: t, content: serialize(db[t]) }));
-      const tree = await this.api<{ sha: string }>("POST", "/git/trees", {
-        base_tree: base.tree,
-        tree: files.map((f) => ({ path: `data/${f.table}.json`, mode: "100644", type: "blob", content: f.content })),
-      });
-      const commit = await this.api<{ sha: string }>("POST", "/git/commits", {
-        message,
-        tree: tree.sha,
-        parents: [base.commit],
-        ...commitIdentity(),
-      });
-      try {
-        await this.api("PATCH", `/git/refs/heads/${this.branch}`, { sha: commit.sha, force: false });
-      } catch (e) {
-        if ((e as { status?: number }).status === 422) {
-          await new Promise((r) => setTimeout(r, 150 + Math.random() * 350));
-          continue;
-        }
-        throw e;
+      const saved = files.length === 1 && files[0].content.length < SINGLE_FILE_LIMIT ? await this.putFile(base, files[0], message) : await this.commitTree(base, files, message);
+      if (!saved) {
+        await new Promise((r) => setTimeout(r, 100 + Math.random() * 300));
+        continue;
       }
       const blobs = { ...base.blobs };
       for (const f of files) blobs[f.table] = gitBlobSha(f.content);
-      this.state = { commit: commit.sha, tree: tree.sha, blobs, tables: db };
+      this.state = { commit: saved.commit, tree: saved.tree, blobs, tables: db };
       this.etag = null;
-      this.checkedAt = Date.now();
+      // Someone else committed in between (to other files): re-read soon so those tables catch up.
+      this.checkedAt = saved.parent === base.commit ? Date.now() : 0;
       return result;
     }
     throw new Error("The store is busy, please try again");
+  }
+
+  /** One API call: update a single data file; GitHub refuses if our copy of that file is out of date. */
+  private async putFile(base: NonNullable<GitHubStore["state"]>, file: { table: string; content: string }, message: string) {
+    const res = await githubRequest(this.token, "PUT", `/repos/${this.repo}/contents/data/${file.table}.json`, {
+      message,
+      content: Buffer.from(file.content).toString("base64"),
+      branch: this.branch,
+      ...(base.blobs[file.table] ? { sha: base.blobs[file.table] } : {}),
+      ...commitIdentity(),
+    });
+    if (res.status === 409 || res.status === 422) return null;
+    if (res.status !== 200 && res.status !== 201) throw new Error(`Saving failed (${res.status})`);
+    const body = JSON.parse(res.body.toString()) as { commit: { sha: string; tree: { sha: string }; parents: { sha: string }[] } };
+    return { commit: body.commit.sha, tree: body.commit.tree.sha, parent: body.commit.parents[0]?.sha };
+  }
+
+  /** Several files in one commit; the ref update fails if anything was committed since our copy. */
+  private async commitTree(base: NonNullable<GitHubStore["state"]>, files: { table: string; content: string }[], message: string) {
+    const tree = await this.api<{ sha: string }>("POST", "/git/trees", {
+      base_tree: base.tree,
+      tree: files.map((f) => ({ path: `data/${f.table}.json`, mode: "100644", type: "blob", content: f.content })),
+    });
+    const commit = await this.api<{ sha: string }>("POST", "/git/commits", { message, tree: tree.sha, parents: [base.commit], ...commitIdentity() });
+    try {
+      await this.api("PATCH", `/git/refs/heads/${this.branch}`, { sha: commit.sha, force: false });
+    } catch (e) {
+      if ((e as { status?: number }).status === 422) return null;
+      throw e;
+    }
+    return { commit: commit.sha, tree: tree.sha, parent: base.commit };
   }
 
   async readFile(filePath: string) {

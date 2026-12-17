@@ -17,6 +17,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
   const data = await getStore().readFile(`uploads/${segments.join("/")}`);
   if (!data) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(data), {
-    headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable" },
+    headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
   });
 }

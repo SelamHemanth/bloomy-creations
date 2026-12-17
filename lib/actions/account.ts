@@ -1,7 +1,7 @@
 "use server";
 
+import { SLOW_DOWN, allow, allowIp, clientIp } from "@/lib/rate-limit";
 import { createHash, randomBytes } from "node:crypto";
-import { headers } from "next/headers";
 import { getStore } from "@/lib/db/store";
 import { insertRow, updateRow } from "@/lib/db/client";
 import { getSettings } from "@/lib/data";
@@ -62,6 +62,7 @@ function takenField(
 }
 
 export async function checkUsername(username: string): Promise<{ available: boolean; message: string }> {
+  if (!(await allowIp("username", 60, 60_000))) return { available: false, message: SLOW_DOWN };
   const value = normalizeUsername(username);
   if (isReservedUsername(value)) return { available: false, message: RESERVED_HINT };
   if (!isValidUsername(value)) return { available: false, message: USERNAME_HINT };
@@ -77,8 +78,10 @@ export async function signup(input: {
   phone: string;
   password: string;
 }): Promise<FormResult> {
+  if (!(await allowIp("signup", 5, 60 * 60_000))) return fail(SLOW_DOWN);
   const checked = validateProfile(input);
   if (checked.error) return checked.error;
+  if (typeof input.password !== "string" || input.password.length > 200) return fail("Password is too long", "password");
   if (input.password.length < 8) return fail("Password must be at least 8 characters", "password");
   const password_hash = await hashPassword(input.password);
 
@@ -94,9 +97,10 @@ export async function signup(input: {
 }
 
 export async function login(identifier: string, password: string): Promise<FormResult> {
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = await clientIp();
+  if (typeof identifier !== "string" || typeof password !== "string" || identifier.length > 200 || password.length > 200) return fail("Wrong username or password");
   const key = `${ip}:${identifier.trim().toLowerCase()}`;
-  if (isLockedOut(key)) return fail("Too many attempts. Please wait 15 minutes or reset your password.");
+  if (isLockedOut(key) || !allow(`login:${ip}`, 30, 15 * 60_000)) return fail("Too many attempts. Please wait 15 minutes or reset your password.");
 
   if (normalizeUsername(identifier) === ADMIN_USERNAME) {
     if (!checkAdminPassword(password)) {
@@ -129,6 +133,8 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export async function requestPasswordReset(identifier: string): Promise<{ ok: boolean; emailEnabled: boolean }> {
   if (!isMailConfigured()) return { ok: false, emailEnabled: false };
+  if (typeof identifier !== "string" || identifier.length > 200) return { ok: true, emailEnabled: true };
+  if (!(await allowIp("reset", 5, 15 * 60_000)) || !allow(`reset:${identifier.trim().toLowerCase()}`, 3, 60 * 60_000)) return { ok: true, emailEnabled: true };
   const token = randomBytes(32).toString("base64url");
   const found = await getStore().mutate((db) => {
     const row = findByIdentifier(db, identifier);

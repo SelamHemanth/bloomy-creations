@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const fontVars = [poppins, nunito, playfair, lora, dancing].map((f) => f.variable).join(" ");
 
   return (
-    <html lang="en" className={fontVars}>
+    <html lang="en" className={fontVars} data-festive={activeFestiveTheme(settings)?.id}>
       <head>
         <style dangerouslySetInnerHTML={{ __html: buildThemeCss(settings) }} />
       </head>

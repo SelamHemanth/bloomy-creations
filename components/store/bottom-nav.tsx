@@ -33,7 +33,7 @@ export function BottomNav() {
   return (
     <>
       <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden" />
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
+      <nav className="festive-bar safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-4">
           {items.map(({ href, label, icon: Icon, active, badge }) => (
             <Link

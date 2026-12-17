@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safePath } from "@/lib/safe-path";
 import { ADMIN_COOKIE, CUSTOMER_COOKIE, readCustomerToken, verifyAdminToken } from "@/lib/auth/session";
 
-/** Only same-site paths; `//host` would leave the site. */
-const safeNext = (next: string | null) => (next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
 
 function redirectTo(request: NextRequest, pathname: string, next?: string) {
   const url = request.nextUrl.clone();
@@ -32,7 +31,7 @@ export async function middleware(request: NextRequest) {
     return res;
   }
   // A signed-in customer may still open /login to sign in as admin.
-  if (customer && isAuthPage && !next?.startsWith("/admin")) return redirectTo(request, safeNext(next));
+  if (customer && isAuthPage && !next?.startsWith("/admin")) return redirectTo(request, safePath(next));
   return NextResponse.next();
 }
 

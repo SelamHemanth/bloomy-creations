@@ -24,7 +24,7 @@ export function ProductRail({
     <section className="animate-rise">
       <div className="mb-3 flex items-end justify-between gap-3 px-4 sm:px-0">
         <div>
-          <h2 className="flex items-center gap-2 font-sans text-lg font-bold tracking-tight sm:text-xl">
+          <h2 className="festive-title flex items-center gap-2 font-sans text-lg font-bold tracking-tight sm:text-xl">
             {icon}
             {title}
           </h2>

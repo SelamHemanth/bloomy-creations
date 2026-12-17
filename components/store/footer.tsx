@@ -31,7 +31,7 @@ export function Footer({
   ].filter(Boolean) as { href: string; label: string; icon: typeof InstagramIcon }[];
 
   return (
-    <footer className="mt-12 border-t bg-secondary/40 pb-20 md:pb-0">
+    <footer className="festive-bar mt-12 border-t bg-secondary/40 pb-20 md:pb-0">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <Logo storeName={settings.store_name} logoUrl={settings.logo_url} />

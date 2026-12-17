@@ -35,6 +35,7 @@ import { stripId } from "@/lib/addresses";
 import { AddressSummary } from "@/components/account/address-book";
 import type { CartLine, CouponOffer } from "@/lib/cart";
 import { cn } from "@/lib/utils";
+import { BodyPortal } from "@/components/ui/body-portal";
 
 type CartSettings = {
   currency: string;
@@ -47,7 +48,7 @@ type CartSettings = {
   upiEnabled: boolean;
 };
 
-type Placed = { orderId: string; number: number; message: string; copied: boolean };
+type Placed = { orderId: string; number: number; message: string; copied: boolean; payable: number | null; upi: boolean };
 
 export function CartView({
   lines: initialLines,
@@ -184,7 +185,7 @@ export function CartView({
     }
     const copied = await copyText(res.message);
     setCoupon(null);
-    setPlaced({ orderId: res.orderId, number: res.number, message: res.message, copied });
+    setPlaced({ orderId: res.orderId, number: res.number, message: res.message, copied, payable: res.payable, upi: res.upi });
     setLines([]);
     void refresh();
   }
@@ -210,11 +211,31 @@ export function CartView({
           </span>
           <SheetTitle className="mt-2 text-xl font-bold">Order #{placed?.number} placed!</SheetTitle>
           <SheetDescription>
-            One last step: send the order message to <b>@{settings.instagramUsername}</b> on Instagram. We&apos;ll confirm the
-            delivery charge and payment there.
+            {placed?.upi ? (
+              placed.payable !== null ? (
+                <>
+                  Pay <b>{formatPrice(placed.payable, settings.currency)}</b> from your order page (UPI, QR or card) to confirm your order. You can also send us the order on Instagram.
+                </>
+              ) : (
+                <>We&apos;ll confirm the delivery charge and notify you. Then you can pay from your order page.</>
+              )
+            ) : (
+              <>
+                One last step: send the order message to <b>@{settings.instagramUsername}</b> on Instagram. We&apos;ll confirm the delivery charge and
+                payment there.
+              </>
+            )}
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-3 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {placed?.upi && placed.payable !== null && (
+            <Link
+              href={`/account/orders/${placed.orderId}`}
+              className="pressable flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-bold text-white shadow-lg shadow-emerald-600/25"
+            >
+              Pay {formatPrice(placed.payable, settings.currency)} now
+            </Link>
+          )}
           <pre className="max-h-40 overflow-y-auto rounded-xl bg-muted p-3 font-sans text-xs whitespace-pre-wrap">{placed?.message}</pre>
           <button
             type="button"
@@ -249,14 +270,7 @@ export function CartView({
           >
             <PackageCheck className="size-4" /> Track this order
           </Link>
-          {settings.upiEnabled && (
-            <p className="text-center text-xs text-muted-foreground">
-              Pay free with any UPI app after we confirm your total:{" "}
-              <Link href="/pay" className="font-semibold text-primary hover:underline">
-                Pay via UPI
-              </Link>
-            </p>
-          )}
+
         </div>
       </SheetContent>
     </Sheet>
@@ -664,17 +678,19 @@ export function CartView({
         </aside>
       </div>
 
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <div className="leading-tight">
-            <span key={payable} className="animate-pop block text-lg font-bold">
-              {price(payable)}
-            </span>
-            <span className="text-[11px] text-muted-foreground">{freeDelivery ? "Free delivery" : "+ delivery"}</span>
+      <BodyPortal>
+        <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md md:hidden">
+          <div className="flex items-center gap-3 px-4 py-2.5">
+            <div className="leading-tight">
+              <span key={payable} className="animate-pop block text-lg font-bold">
+                {price(payable)}
+              </span>
+              <span className="text-[11px] text-muted-foreground">{freeDelivery ? "Free delivery" : "+ delivery"}</span>
+            </div>
+            {placeButton("flex-1")}
           </div>
-          {placeButton("flex-1")}
         </div>
-      </div>
+      </BodyPortal>
       {successSheet}
     </main>
   );

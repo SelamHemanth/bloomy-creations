@@ -28,14 +28,30 @@ export function festiveVarMap(theme: FestiveTheme): Record<string, string> {
     "--accent-foreground": `color-mix(in oklch, ${theme.primary} 70%, black)`,
     "--brand-accent": theme.accent,
     "--brand-accent-foreground": readableTextOn(theme.accent),
+    ...festiveDecorVars(theme),
+  };
+}
+
+/** Faint repeating emoji wallpaper for the page background. */
+function festivePattern(theme: FestiveTheme) {
+  const [a, b, c] = [theme.particles[0], theme.particles[1] ?? theme.emoji, theme.emoji];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" opacity="0.09"><g font-size="22" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif"><text x="12" y="34" transform="rotate(-12 24 28)">${a}</text><text x="104" y="70" transform="rotate(10 116 64)">${b}</text><text x="40" y="132" transform="rotate(8 52 126)">${c}</text><text x="132" y="164" transform="rotate(-8 144 158)">${a}</text></g></svg>`;
+  return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+}
+
+function festiveDecorVars(theme: FestiveTheme) {
+  return {
     "--festive-a": theme.tints[0],
     "--festive-b": theme.tints[1],
+    "--festive-emoji": JSON.stringify(theme.emoji),
+    "--festive-pattern": festivePattern(theme),
   };
 }
 
 function festiveVars(theme: FestiveTheme) {
-  const { ["--festive-a"]: a, ["--festive-b"]: b } = festiveVarMap(theme);
-  return `\n--festive-a:${a};\n--festive-b:${b};`;
+  return Object.entries(festiveDecorVars(theme))
+    .map(([k, v]) => `\n${k}:${v};`)
+    .join("");
 }
 
 function fontVar(key: FontKey) {
