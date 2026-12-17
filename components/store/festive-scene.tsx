@@ -1200,12 +1200,16 @@ const ENGINES: Record<FestiveScene, Engine> = {
 /** Scenes that still read well inside a short banner. */
 export const BANNER_SCENES = new Set<FestiveScene>(["snow", "rain", "petals", "marigold", "confetti", "embers", "hearts", "sparkles", "gulal", "leaves"]);
 
+const ONCE_SPAWN_SECONDS = 4;
+const ONCE_MAX_SECONDS = 22;
+
 export function FestiveCanvas({
   scenes,
   burst,
   colors,
   contained = false,
   density = 1,
+  once = false,
   className,
 }: {
   scenes: FestiveScene[];
@@ -1215,6 +1219,8 @@ export function FestiveCanvas({
   /** Fill the parent element instead of the viewport. */
   contained?: boolean;
   density?: number;
+  /** Play a single wave from the top/bottom edges, then stop once everything has left the screen. */
+  once?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -1246,14 +1252,19 @@ export function FestiveCanvas({
     let quality = 1;
     const amount = () => quality * density * clamp((world.w * world.h) / (1280 * 800), 0.55, 1.4) * (world.w < 640 ? 0.85 : 1);
 
-    for (const k of kinds) for (let i = 0; i < Math.round(ENGINES[k].prewarm * amount()); i++) spawn(ENGINES[k].make(world, true));
-    if (burst) for (const p of ENGINES[burst].burst(world, clamp(amount(), 0.6, 1.2))) spawn(p);
+    if (once) {
+      for (const k of new Set([...kinds, ...(burst ? [burst] : [])])) for (const p of ENGINES[k].burst(world, clamp(amount(), 0.5, 1.1))) spawn(p);
+    } else {
+      for (const k of kinds) for (let i = 0; i < Math.round(ENGINES[k].prewarm * amount()); i++) spawn(ENGINES[k].make(world, true));
+      if (burst) for (const p of ENGINES[burst].burst(world, clamp(amount(), 0.6, 1.2))) spawn(p);
+    }
 
     const owed = kinds.map(() => 0);
     let last = performance.now();
     let raf = 0;
     let visible = true;
     let slow = 0;
+    let done = false;
     const frame = (now: number) => {
       const elapsed = (now - last) / 1000;
       const dt = Math.min(elapsed, 0.05);
@@ -1266,10 +1277,14 @@ export function FestiveCanvas({
       }
       world.t += dt;
       world.wind = Math.sin(world.t * 0.13) * 16 + Math.sin(world.t * 0.47) * 7;
-      kinds.forEach((k, i) => {
-        owed[i] += ENGINES[k].rate * amount() * dt;
-        for (; owed[i] >= 1; owed[i]--) spawn(ENGINES[k].make(world, false));
-      });
+      if (!once || world.t < ONCE_SPAWN_SECONDS) {
+        kinds.forEach((k, i) => {
+          owed[i] += ENGINES[k].rate * amount() * dt;
+          for (; owed[i] >= 1; owed[i]--) spawn(ENGINES[k].make(world, false));
+        });
+      }
+      const fade = once ? clamp(1 - (world.t - ONCE_MAX_SECONDS) / 2, 0, 1) : 1;
+      if (once) canvas.style.opacity = String(fade);
       particles = particles.concat(born);
       born = [];
       g.clearRect(0, 0, world.w, world.h);
@@ -1282,13 +1297,18 @@ export function FestiveCanvas({
         p.draw(g, world);
       }
       particles = alive;
+      if (once && (fade === 0 || (world.t > 1 && !particles.length && !born.length))) {
+        done = true;
+        g.clearRect(0, 0, world.w, world.h);
+        return;
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
 
     const onVisibility = () => {
       cancelAnimationFrame(raf);
-      if (document.hidden || !visible) return;
+      if (done || document.hidden || !visible) return;
       last = performance.now();
       raf = requestAnimationFrame(frame);
     };
@@ -1308,7 +1328,7 @@ export function FestiveCanvas({
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [sceneKey, colorKey, burst, contained, density]);
+  }, [sceneKey, colorKey, burst, contained, density, once]);
 
   return (
     <canvas

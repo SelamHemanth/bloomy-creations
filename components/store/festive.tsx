@@ -264,7 +264,7 @@ export function FestiveLayer({ activeId, effects }: { activeId: string | null; e
 
   return (
     <>
-      {theme && (effects || preview) && <FestiveCanvas scenes={theme.scene} burst={welcome ? theme.burst : null} colors={paletteOf(theme)} />}
+      {theme && welcome && <FestiveCanvas once scenes={theme.scene} burst={theme.burst} colors={paletteOf(theme)} />}
       {preview && theme && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-3 md:bottom-4">
           <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-foreground py-1.5 pr-1.5 pl-3 text-xs font-medium text-background shadow-lg">
@@ -313,6 +313,17 @@ export function FestiveBanner({ theme, greeting, subline, compact }: { theme: Fe
     );
   }
 
+  return <FullBanner theme={theme} title={title} text={text} />;
+}
+
+function FullBanner({ theme, title, text }: { theme: FestiveTheme; title: string; text: string }) {
+  const [play, setPlay] = useState(false);
+  useEffect(() => {
+    const key = `festive-banner-${theme.id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    setPlay(true);
+  }, [theme.id]);
   const scenes: FestiveScene[] = [...new Set([...theme.scene.filter((s) => BANNER_SCENES.has(s)), "sparkles" as const])];
   return (
     <div
@@ -326,7 +337,7 @@ export function FestiveBanner({ theme, greeting, subline, compact }: { theme: Fe
       }
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <FestiveCanvas contained scenes={scenes} colors={paletteOf(theme)} density={0.7} />
+        {play && <FestiveCanvas once contained scenes={scenes} colors={paletteOf(theme)} density={0.7} />}
       </div>
       <div aria-hidden className="festive-shine pointer-events-none absolute inset-0 -z-10" />
       <FestiveGarland theme={theme} count={50} className="h-[22px] sm:h-[28px]" />
